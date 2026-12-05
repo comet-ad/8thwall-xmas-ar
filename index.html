@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v15（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v16（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -1763,16 +1763,21 @@ function titleFontPx(w){ // DOMタイトル（min(9vw,42px)）と canvas 側の�
   var cssW=window.innerWidth||w;
   return Math.min(w*0.09, 42*(w/cssW));
 }
-function drawFrameFaces(ctx,w,h,g,el,forPhoto){ // v14: フレーム下部の顔2点（プレビューv02の数値が正）
+function drawFrameFaces(ctx,w,h,g,el,forPhoto){ // v14: フレーム下部の顔2点（プレビューv02の数値が正）／v16: サイズと位置を実機所見で調整
   // プレビュー（1080×1920）: サンタ幅490px＝45.37%w・中心(262, 下辺-50px)、
   // トナカイ（バスト）幅460px＝42.59%w・中心(810, 下辺-50px)。
   // 傾きは「ハの字」: 頭が中央側へ倒れる向き。Canvas の rotate は正で時計回りの
   // ため、プレビュー（PIL）のサンタ-11°／トナカイ+11°は Canvas では符号が逆になる。
+  // v16（実機スクリーンショットの所見）: v14数値では顔の下端が下辺の +11.2%h／
+  // +11.9%h まで出て画面下端間際でボタン類と重なったため、幅を 38.0%w／36.0%w
+  // へ縮小し、中心を 下辺-7.30%h へ上げた。下端のはみ出しは +4.3%h／+5.0%h
+  // （1080×1920換算）となり、画面下端まで 8%h 前後の余裕ができて写真ボタン
+  // （下端 3.2vh 帯）にも重ならない。傾き（ハの字 ±11°）と中心xは不変。
   var a=forPhoto?1:Math.min(1,Math.max(0,(el-1.05)/0.5)); // フレーム本体が出た後にふわりと出す（撮影用は常時1）
   if(a<=0)return;
-  var cyF=g.y1-h*0.0260; // 中心はフレーム下辺の 50/1920 ≒ 2.60%h 上
+  var cyF=g.y1-h*0.0730; // v16: 中心はフレーム下辺の 7.30%h 上（v14: 2.60%h）
   if(santaFaceReady){
-    var sw=w*0.4537, sh=sw*(santaFaceImg.naturalHeight/santaFaceImg.naturalWidth);
+    var sw=w*0.3800, sh=sw*(santaFaceImg.naturalHeight/santaFaceImg.naturalWidth); // v16: 幅 45.37%w→38.0%w
     ctx.save(); ctx.globalAlpha=a;
     ctx.translate(w*0.2426,cyF); ctx.rotate(11*Math.PI/180); // サンタ: 頭が右（中央側）へ
     ctx.shadowColor='rgba(10,6,26,0.45)'; ctx.shadowBlur=sw*0.03; ctx.shadowOffsetY=sw*0.02; // プレビューの柔らかい影に相当
@@ -1780,7 +1785,7 @@ function drawFrameFaces(ctx,w,h,g,el,forPhoto){ // v14: フレーム下部の顔
     ctx.restore();
   }
   if(reindeerReady&&reindeerBustCv){
-    var rw=w*0.4259, rh=rw*(reindeerBustCv.height/reindeerBustCv.width);
+    var rw=w*0.3600, rh=rw*(reindeerBustCv.height/reindeerBustCv.width); // v16: 幅 42.59%w→36.0%w
     ctx.save(); ctx.globalAlpha=a;
     ctx.translate(w*0.75,cyF); ctx.rotate(-11*Math.PI/180); // トナカイ: 頭が左（中央側）へ
     ctx.shadowColor='rgba(10,6,26,0.45)'; ctx.shadowBlur=rw*0.03; ctx.shadowOffsetY=rw*0.02;
@@ -1788,14 +1793,17 @@ function drawFrameFaces(ctx,w,h,g,el,forPhoto){ // v14: フレーム下部の顔
     ctx.restore();
   }
 }
-function drawFrameCredit(ctx,w,h,g,el,forPhoto){ // v14: クレジット「企画 株式会社コメット」（プレビューv02の数値が正）
-  // フレーム下辺のすぐ下（+30px/1080w ≒ 2.78%w）・中央（中心は 16px/1080w ≒
-  // 1.48%w 左へずらし、拡大した顔に最後の文字が隠れないようにする）。
-  // 顔と重なる部分でも読めるよう、紺色の柔らかい光背を敷く（プレビュー準拠）。
+function drawFrameCredit(ctx,w,h,g,el,forPhoto){ // v14: クレジット「企画 株式会社コメット」（プレビューv02の数値が正）／v16: 位置を下辺の内側へ
+  // v16（実機スクリーンショットの所見）: v14では下辺のすぐ下（+2.78%w）に
+  // 置いたため顔とボタン類に隠れて見えなかった。顔を小さく・上げた（v16の
+  // drawFrameFaces）ことで空いた、下辺のすぐ内側（下帯の上端から 0.8%w 上）
+  // の中央へ移す。顔と顔の間の中央に置き、左ずらし（-1.48%w）は廃止。
+  // 顔の内側の縁とわずかに重なる部分でも読めるよう、紺色の柔らかい光背を
+  // 敷く（プレビュー準拠）。描画順は顔の後（paintFrame の最後）で前面に出る。
   var a=forPhoto?1:Math.min(1,el/1.2);
   if(a<=0)return;
   var fp=w*0.0259; // 28px/1080w
-  var ccx=w/2-w*0.0148, cy=g.y1+w*0.0278, txt='企画 株式会社コメット';
+  var ccx=w/2, cy=g.y1-g.bw-fp-w*0.008, txt='企画 株式会社コメット'; // v16: 下辺の内側・下帯の上（v14: ccx=w/2-1.48%w, cy=下辺+2.78%w）
   ctx.save();
   ctx.globalAlpha=a;
   ctx.font=fp+'px "Kaisei Decol",serif';
@@ -1877,8 +1885,8 @@ function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用�
     var SP=sps[si2], sa=forPhoto?(0.55+0.4*Math.abs(Math.sin(si2*2.39))):(0.45+0.55*Math.abs(Math.sin(nowMs*0.0024+si2*1.93)));
     ctx.save(); ctx.globalAlpha=sa*Math.min(1,el/1.2); mSparkle(ctx,SP.x,SP.y,SP.s,SP.color); ctx.restore();
   }
-  // フレーム下部の顔2点（v14）: モチーフより手前に描き、下辺をまたいで
-  // 内側へのぞき込む「ハの字」配置にする（数値は drawFrameFaces 側）
+  // フレーム下部の顔2点（v14／v16）: モチーフより手前に描き、内側から
+  // のぞき込む「ハの字」配置にする（数値は drawFrameFaces 側）
   drawFrameFaces(ctx,w,h,g,el,forPhoto);
   // タイトル脇の天使の羽（タイトル幅を実測して両脇へ）
   // v14: タイトルを 11.2vh へ下げたのに合わせ、羽も同じ高さへ。書体変更で
@@ -1908,7 +1916,7 @@ function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用�
     ctx.fillStyle='#FFD9E8'; ctx.fillText('Merry Christmas ♡',cx,v*11.2+tfp*0.85);
     ctx.restore();
   }
-  // クレジット（v14）: 表示・撮影の両方へ、フレーム下辺のすぐ下・中央に入れる
+  // クレジット（v14／v16）: 表示・撮影の両方へ、フレーム下辺のすぐ内側・中央に入れる
   drawFrameCredit(ctx,w,h,g,el,forPhoto);
 }
 function frameBandTargets(w,h){ // 光の粒の目標点列（帯の中心線の周）
