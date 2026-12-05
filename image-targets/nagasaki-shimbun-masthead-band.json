@@ -1,0 +1,23 @@
+{
+  "imagePath": "image-targets/nagasaki-shimbun-masthead-band_luminance.png",
+  "metadata": null,
+  "name": "nagasaki-shimbun-masthead-band",
+  "type": "PLANAR",
+  "properties": {
+    "top": 0,
+    "left": 0,
+    "width": 814,
+    "height": 1872,
+    "isRotated": false,
+    "originalWidth": 814,
+    "originalHeight": 1872
+  },
+  "resources": {
+    "originalImage": "nagasaki-shimbun-masthead-band_original.png",
+    "croppedImage": "nagasaki-shimbun-masthead-band_cropped.png",
+    "thumbnailImage": "nagasaki-shimbun-masthead-band_thumbnail.png",
+    "luminanceImage": "nagasaki-shimbun-masthead-band_luminance.png"
+  },
+  "created": 1796464781730,
+  "updated": 1796464781730
+}
