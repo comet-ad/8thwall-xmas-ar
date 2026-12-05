@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v14（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v15（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -15,7 +15,6 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #gyro{position:fixed;right:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#e63946;color:#fff}
 #mastheadBtn{position:fixed;left:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#1d4ed8;color:#fff}
 #giftHint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:27;display:none;padding:10px 16px;border-radius:999px;background:rgba(198,18,45,.92);color:#fff;font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap}
-#hpBtn{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);z-index:27;display:none;padding:12px 20px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 #recInd{position:fixed;left:12px;bottom:64px;z-index:24;display:none;padding:7px 12px;border-radius:999px;background:rgba(198,18,45,.92);color:#fff;font-size:12px}
 #videoBtn{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:24;display:none;padding:11px 18px;border:0;border-radius:999px;background:#0f766e;color:#fff;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 #videoUI{position:fixed;right:12px;bottom:64px;z-index:25;display:none;background:rgba(6,12,30,.94);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:8px;text-align:center}
@@ -31,7 +30,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #startOverlay h1{font-size:26px;margin:0 0 10px} #startOverlay p{font-size:14px;margin:4px 0;opacity:.92}
 #startOverlay small{font-size:11px;opacity:.7;margin-top:14px;line-height:1.6}
 #startBtn{margin-top:20px;padding:14px 34px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:17px}
-#holdBtns{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:10;display:none;gap:10px}
+/* v15（追加指示）: 「もう一度見る」は下部では顔イラスト等の背面に隠れるため、上部の空き帯へ移す。最上段は #ui（左）と #muteBtn（右）、11.2vh帯はフレームのタイトル・副題、18%帯はトーストが使うので、それらと重ならない 24vh の中央に置き、z-index 29 で前面に出す（startOverlay の30よりは下） */
+#holdBtns{position:fixed;left:50%;top:24vh;transform:translateX(-50%);z-index:29;display:none;gap:10px}
 #holdBtns button{padding:10px 18px;border:0;border-radius:999px;background:rgba(20,40,90,.9);color:#fff;font-size:14px}
 #toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:20;display:none;padding:10px 16px;border-radius:10px;background:rgba(0,0,0,.85);color:#fff;font-size:13px;white-space:nowrap}
 #muteBtn{position:fixed;right:12px;top:12px;z-index:20;padding:9px 13px;border:0;border-radius:999px;background:rgba(20,40,90,.85);color:#fff;font-size:13px}
@@ -100,7 +100,6 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <button id="muteBtn">🔊 BGM</button>
 <button id="mastheadBtn">題字デモ開始</button>
 <div id="giftHint">🎁 プレゼントBOXをタップすると長崎新聞HPへ</div>
-<button id="hpBtn">長崎新聞のホームページへ</button>
 <div id="recInd">● 撮影中</div>
 <button id="videoBtn">🎬 動画を見る</button>
 <div id="videoUI"><video id="recVideo" controls playsinline></video><p>撮影した動画</p><a id="videoSave" href="#" download="nagasaki-xmas-ar.mp4">保存</a><button id="videoDelete">削除</button><button id="videoClose">閉じる</button></div>
@@ -1040,8 +1039,6 @@ function updateSantaFly(e,time){
 // 1.6-3.0s:BOXを差し出す / 3.0-9.0s:BOX脈動・タップ待ち / 9.0-10.5s:閉じて待機へ
 var mState='idle', mStart=0, mArmed=true, mCenterSec=0, boxTappable=false, frameDt=0, mEndTime=0;
 var giftHintEl=document.getElementById('giftHint');
-var hpBtnEl=document.getElementById('hpBtn'); // v07（修正5）: BOXタップが効かない環境でも確実にHPへ行けるボタン経路
-hpBtnEl.addEventListener('click',function(){ openNagasakiHP(); });
 function mClamp(t){return t<0?0:t>1?1:t;}
 function startMastheadDemo(fromButton){
   if(MASTHEAD_SUSPENDED)return; // v10: 題字アニメーション中止中は、検出・ボタン・視線判定のいずれからも発動しない
@@ -1089,7 +1086,7 @@ function updateMasthead(time){
   mastheadGroup.scale.setScalar(Math.max(0.01,mastGroupScaleCur));
   if(mState==='idle'){
     if(photoSantaActive)return; // v10（追加指示）: 写真保存後の中央サンタ表示中は、題字側の待機処理で顔・BOXの表示やユニット姿勢を上書きしない
-    applyMasthead(0,0,0,time); giftHintEl.style.display='none'; hpBtnEl.style.display='none'; boxTappable=false;
+    applyMasthead(0,0,0,time); giftHintEl.style.display='none'; boxTappable=false;
     // プレビュー判定: 題字カードが画面中央付近に1秒入っていたら発動。
     // 一度発動した後は、視線を外してから戻すかボタンで再発動（即時ループ防止）。
     if(!experienceStarted||xrRunning){ mCenterSec=0; return; } // M2: 開始後のみ／XR時は画像認識側が担当
@@ -1104,20 +1101,19 @@ function updateMasthead(time){
   var e=time-mStart;
   var open=ease(mClamp(e/1.6)), faceIn=ease(mClamp((e-0.6)/1.4)), boxIn=ease(mClamp((e-1.6)/1.4));
   if(e>=9){ var c=ease(mClamp((e-9)/1.5)); open=1-c; faceIn=1-c; boxIn=1-c; } // 閉じて待機へ
-  if(e>=10.5){ mState='idle'; mEndTime=time; giftHintEl.style.display='none'; hpBtnEl.style.display='none'; boxTappable=false; mastheadDemoOverride=false; endSantaFly(); applyMasthead(0,0,0,time); return; }
+  if(e>=10.5){ mState='idle'; mEndTime=time; giftHintEl.style.display='none'; boxTappable=false; mastheadDemoOverride=false; endSantaFly(); applyMasthead(0,0,0,time); return; }
   applyMasthead(open,faceIn,boxIn,time);
   updateSantaFly(e,time); // v08追補: 出現後はユニットごとカメラ正面へ飛ばす
   var pulse=(e>=3&&e<9)?1+Math.sin(time*4.5)*0.07:1; // BOXがゆっくり脈動してタップを促す
   if(boxIn>0.01) presentBox.scale.setScalar(Math.max(0.01,boxIn)*pulse);
   boxTappable=(e>=2.2&&e<9.5);
   giftHintEl.style.display=(e>=2.6&&e<9)?'block':'none';
-  hpBtnEl.style.display=(e>=2.6&&e<10.5)?'block':'none'; // v07（修正5）: BOX提示中はHPボタンを常時出す
 }
 
 // --- プレゼントBOXのタップ判定（v07・修正5で作り直し） ---
 // pointerup はXR側のタッチ処理に飲まれて届かないことがあるため、pointerdown で
 // 即座に判定する。当たり判定はBOX本体に加え、透明な大型プロキシ（boxHitProxy）を
-// 対象に含めて指で狙いやすくする。加えてHPボタン（hpBtn）でも移動できる二重化。
+// 対象に含めて指で狙いやすくする。
 var raycaster=new THREE.Raycaster();
 canvas.addEventListener('pointerdown',function(e){
   _tapDown={x:e.clientX,y:e.clientY,t:performance.now()}; // v11（修正7）: 中央タップ判定用に押下位置を記録する
@@ -2219,7 +2215,7 @@ photoBtnEl.addEventListener('click',function(){
 // 呼ばれる）で DOM を表示するだけとし、撮影・保存の成否に関わらず必ず
 // 出現させる。BOXのタップは、イラスト内のBOX位置（画像全体に対する割合
 // x 35.8〜63.8%／y 46.5〜77.0%、リボン込み）に重ねた透明領域
-// （#santaBoxTap）が受け、HPボタンも併記する。大きさはコンテナ
+// （#santaBoxTap）が受ける。大きさはコンテナ
 // min(80vw,48vh) の正方形で、キャラクター本体（画像比 x 26.1〜80.4%／
 // y 3.8〜96.2%）は画面の縦横とも70%以内に収まる。
 // ============================================================
@@ -2233,14 +2229,15 @@ function startPhotoSanta(){
   boxTappable=true;
   santaOverlayEl.style.display='block';
   santaOverlayEl.classList.remove('on'); void santaOverlayEl.offsetWidth; santaOverlayEl.classList.add('on'); // ふわりと現れるアニメーション（再表示時も再生する）
-  giftHintEl.style.display='block'; hpBtnEl.style.display='block'; // HPボタンも併記して確実に移動できるようにする
+  giftHintEl.style.display='block';
+  photoBtnEl.style.display='none'; // v15（追加指示）: イラスト表示中は写真ボタンを消す（復帰は animate 側の表示条件が担う）
   showPhotoNotice('サンタが来ました。プレゼントBOXをタップすると長崎新聞HPへ',4000); // 出現を案内でも知らせる
 }
 function stopPhotoSanta(){
   if(!photoSantaActive)return;
   photoSantaActive=false; boxTappable=false; photoPhase='';
   santaOverlayEl.style.display='none'; santaOverlayEl.classList.remove('on');
-  giftHintEl.style.display='none'; hpBtnEl.style.display='none';
+  giftHintEl.style.display='none';
 }
 function updatePhotoSanta(now,time){
   // v12（修正4）: 中央サンタは画面固定オーバーレイ（DOM）方式へ変更したため、
@@ -2318,7 +2315,7 @@ if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2){
 updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新（v10: 中止中のため実際には待機のまま）
 updatePhotoSanta(now,time); // v10（追加指示）: 写真保存後の中央サンタ＋BOX
 updatePhotoFrame(now); // v10（変更2）: フォトフレームの光の粒アニメーション
-photoBtnEl.style.display=(frameShown&&frameAnimDone)?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現後に、フレーム下辺の下へ出現させる／v14: 出現アニメーション（集光→七色の玉→白フラッシュ→フレーム）完了後に出現させる
+photoBtnEl.style.display=(frameShown&&frameAnimDone&&!photoSantaActive)?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現後に、フレーム下辺の下へ出現させる／v14: 出現アニメーション（集光→七色の玉→白フラッシュ→フレーム）完了後に出現させる／v15（追加指示）: 中央サンタ表示中は写真ボタンを出さない
 // v08（修正5）: 空タイムラインの開始で自動で動画撮影を始め、終了で止める
 // v12（修正1）: 自動録画は一旦中止中のため開始しない（停止側は録画が始まっていなければ無害）
 if(!VIDEO_SUSPENDED&&skyLocked&&start&&!recStartedForRun){ recStartedForRun=true; startVideoRecording(); }
