@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v12（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v13（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -23,6 +23,10 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #videoUI p{margin:6px 0 4px;color:#fff;font-size:11px}
 #videoUI a,#videoUI button{display:inline-block;margin:2px;padding:7px 12px;border:0;border-radius:999px;background:#1d4ed8;color:#fff;font-size:12px;text-decoration:none;cursor:pointer}
 #videoUI #videoDelete{background:#b91c1c}
+#photoUI{position:fixed;right:12px;bottom:64px;z-index:25;display:none;background:rgba(6,12,30,.94);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:8px;text-align:center}
+#photoUI img{display:block;width:200px;max-height:300px;border-radius:8px;background:#000;object-fit:contain}
+#photoUI p{margin:6px 0 4px;color:#fff;font-size:11px}
+#photoUI button{display:inline-block;margin:2px;padding:7px 12px;border:0;border-radius:999px;background:#1d4ed8;color:#fff;font-size:12px;cursor:pointer}
 #startOverlay{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,10,28,.88);color:#fff;text-align:center;padding:24px}
 #startOverlay h1{font-size:26px;margin:0 0 10px} #startOverlay p{font-size:14px;margin:4px 0;opacity:.92}
 #startOverlay small{font-size:11px;opacity:.7;margin-top:14px;line-height:1.6}
@@ -99,6 +103,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <div id="recInd">● 撮影中</div>
 <button id="videoBtn">🎬 動画を見る</button>
 <div id="videoUI"><video id="recVideo" controls playsinline></video><p>撮影した動画</p><a id="videoSave" href="#" download="nagasaki-xmas-ar.mp4">保存</a><button id="videoDelete">削除</button><button id="videoClose">閉じる</button></div>
+<!-- 写真パネル（v13）: 自動保存がダウンロード経路に落ちた場合に、撮れた写真そのものと保存ボタンを出す。保存ボタンはタップ直後の操作になるため共有シートが確実に開ける。画像の長押し保存も可能 -->
+<div id="photoUI"><img id="photoImg" alt="撮影した写真"><p>撮影した写真（ボタンか長押しで保存できます）</p><button id="photoSave">保存</button><button id="photoClose">閉じる</button></div>
 <!-- フォトフレーム（v11・修正5: ゆめかわピンククリスマス）: サンタが1周したら画面固定で出現し、カメラを動かしても消えない。枠・モチーフは frameCanvas へ Canvas 描画（OS絵文字は使わない） -->
 <div id="photoFrame">
 <canvas id="frameCanvas"></canvas>
@@ -1873,15 +1879,33 @@ function showPhotoNotice(msg,ms){
   clearTimeout(showPhotoNotice._t);
   showPhotoNotice._t=setTimeout(function(){ t.style.display='none'; },ms||3500);
 }
+function normalizeShotData(r){ // v13: 撮影結果を data URL へ正規化する
+  // 【実機で写真が撮れなかった本命候補】配信エンジン（engine-binary）の
+  // XR8.CanvasScreenshot.takeScreenshot() は data URL ではなく「生の
+  // base64 文字列」を返す（エンジン自身の表示コードも
+  // 'data:image/jpeg;base64,'+結果 と前置して使っている）。従来は生base64を
+  // そのまま img.src へ入れるため画像ロードに失敗し、composePhoto が
+  // null を返して写真が捨てられていた（サンタ出現だけが進む症状と一致）。
+  var s=null;
+  if(typeof r==='string')s=r;
+  else if(r&&(typeof r==='object'))s=r.dataUrl||r.src||r.base64||r.data||null;
+  if(!s||typeof s!=='string')return null;
+  if(s.indexOf('data:')===0)return s;
+  if(/^[A-Za-z0-9+/=\s]+$/.test(s)&&s.length>100)return 'data:image/jpeg;base64,'+s.replace(/\s+/g,'');
+  return null;
+}
 function captureCompositeBase(){ // カメラ映像＋AR合成のベース画像（dataURL）を Promise で返す
-  if(xrRunning&&window.XR8&&window.XR8.CanvasScreenshot&&window.XR8.CanvasScreenshot.takeScreenshot){
-    try{
-      return Promise.resolve(window.XR8.CanvasScreenshot.takeScreenshot()).then(function(r){
-        if(typeof r==='string')return r;
-        if(r&&(r.dataUrl||r.src))return r.dataUrl||r.src;
-        return null;
-      }).catch(function(){ return null; });
-    }catch(e){ return Promise.resolve(null); }
+  if(xrRunning){
+    if(window.XR8&&window.XR8.CanvasScreenshot&&window.XR8.CanvasScreenshot.takeScreenshot){
+      try{
+        return Promise.resolve(window.XR8.CanvasScreenshot.takeScreenshot()).then(function(r){
+          return normalizeShotData(r);
+        }).catch(function(){ return null; });
+      }catch(e){ return Promise.resolve(null); }
+    }
+    // v13: XR実行中に撮影モジュールが無い場合は、別シーンを描くプレビュー
+    // 経路で誤った画像を作らず、null を返して失敗として正直に案内する
+    return Promise.resolve(null);
   }
   // プレビュー: その場で描画して自前キャンバスを読み取る（カメラ映像は含まない）
   try{ renderer.render(scene,camera); return Promise.resolve(canvas.toDataURL('image/jpeg',0.92)); }
@@ -1895,6 +1919,7 @@ function dataURItoBlob(du){
 }
 function composePhoto(dataUrl){ // ベース画像へフレームを重ねた最終画像（Blob）を Promise で返す
   return new Promise(function(resolve){
+    dataUrl=normalizeShotData(dataUrl); // v13: 生base64が来ても data URL 化してから読み込む
     if(!dataUrl){ resolve(null); return; }
     var img=new Image();
     img.onload=function(){
@@ -1919,7 +1944,16 @@ function downloadPhotoBlob(blob){
     setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} },4000);
   }catch(e){}
 }
-function savePhotoBlob(blob){ // 保存経路の出し分け。完了したら resolve する
+var lastPhotoBlob=null, lastPhotoObjUrl=null; // v13: 写真パネル（保存し直し用）に保持する
+function showPhotoPanel(){ // v13: 撮れた写真そのものと保存ボタンを出す（iOS等で自動ダウンロードが無言で失敗しても、ここから確実に保存できる）
+  if(!lastPhotoBlob)return;
+  if(lastPhotoObjUrl)try{ URL.revokeObjectURL(lastPhotoObjUrl); }catch(e){}
+  lastPhotoObjUrl=URL.createObjectURL(lastPhotoBlob);
+  document.getElementById('photoImg').src=lastPhotoObjUrl;
+  document.getElementById('photoUI').style.display='block';
+}
+function savePhotoBlob(blob){ // 保存経路の出し分け。結果（'share'|'download'）を resolve する
+  lastPhotoBlob=blob;
   var file=null;
   try{ if(window.File)file=new File([blob],'nagasaki-xmas-ar.jpg',{type:'image/jpeg'}); }catch(e){}
   if(file&&navigator.canShare&&navigator.share){
@@ -1927,21 +1961,56 @@ function savePhotoBlob(blob){ // 保存経路の出し分け。完了したら r
     if(can){
       return navigator.share({files:[file]}).then(function(){
         showPhotoNotice('写真を渡しました。保存先で「画像を保存」を選ぶとカメラロールに入ります',5000);
-        return true;
+        return 'share';
       }).catch(function(){
-        // 共有がキャンセル・失敗した場合はダウンロードで保存を完了させる
+        // 共有がキャンセル・失敗した場合（非同期処理の後でユーザー操作の
+        // 有効期限が切れている場合を含む）はダウンロードへ切り替え、
+        // 併せて写真パネルを出して保存し直せるようにする（v13）
         downloadPhotoBlob(blob);
-        showPhotoNotice('保存しました（ダウンロード）',3500);
-        return true;
+        showPhotoNotice('保存しました（ダウンロード）。写真パネルからも保存できます',4000);
+        showPhotoPanel();
+        return 'download';
       });
     }
   }
   downloadPhotoBlob(blob);
-  showPhotoNotice('保存しました（ダウンロード）',3500);
-  return Promise.resolve(true);
+  showPhotoNotice('保存しました（ダウンロード）。写真パネルからも保存できます',4000);
+  showPhotoPanel();
+  return Promise.resolve('download');
 }
+document.getElementById('photoSave').addEventListener('click',function(){
+  // v13: パネルの保存ボタンはタップ直後の操作になるため、共有シートが
+  // ユーザー操作の有効期限内で確実に開ける。だめならダウンロードする。
+  if(!lastPhotoBlob)return;
+  var file=null;
+  try{ if(window.File)file=new File([lastPhotoBlob],'nagasaki-xmas-ar.jpg',{type:'image/jpeg'}); }catch(e){}
+  if(file&&navigator.canShare&&navigator.share){
+    var can=false; try{ can=navigator.canShare({files:[file]}); }catch(e){}
+    if(can){
+      navigator.share({files:[file]}).then(function(){
+        showPhotoNotice('写真を渡しました。保存先で「画像を保存」を選ぶとカメラロールに入ります',5000);
+      }).catch(function(){ downloadPhotoBlob(lastPhotoBlob); showPhotoNotice('保存しました（ダウンロード）',3500); });
+      return;
+    }
+  }
+  downloadPhotoBlob(lastPhotoBlob);
+  showPhotoNotice('保存しました（ダウンロード）',3500);
+});
+document.getElementById('photoClose').addEventListener('click',function(){
+  document.getElementById('photoUI').style.display='none';
+});
 var photoBusy=false;
-var photoPhase=''; // v11（修正7）: 写真フローの段階を状態表示で追えるようにする（''|撮影中|保存済み|中央サンタ表示中）
+var photoPhase=''; // v11（修正7）: 写真フローの段階を状態表示で追えるようにする／v13: 段階を細分化（''|撮影中|合成中|保存中|保存済み|撮影失敗|中央サンタ表示中）
+function setPhotoBtnBusy(b){ // v13: 押した直後から目に見える反応を返す（ボタンの文言と透明度を変える）
+  photoBtnEl.textContent=b?'📷 撮影中…':'📷 写真を撮る';
+  photoBtnEl.style.opacity=b?'0.6':'1';
+}
+function photoFlowFailed(){ // v13: 撮影取得の失敗を、トースト＋大きなガイド文の両方で必ず知らせる
+  photoPhase='撮影失敗'; photoBusy=false; setPhotoBtnBusy(false);
+  showPhotoNotice('撮影に失敗しました。サンタだけ呼びます。もう一度「写真を撮る」を押してください',6000);
+  showXrNotice('撮影に失敗しました。もう一度「写真を撮る」を押してください',6000);
+  setTimeout(startPhotoSanta,500); // BOX→HPの経路が死なないよう中央サンタは必ず出す
+}
 function captureWithTimeout(){ // v11（修正7）: 撮影取得が返ってこない端末でもフローが止まらないよう6秒で打ち切る
   return Promise.race([
     captureCompositeBase(),
@@ -1949,25 +2018,24 @@ function captureWithTimeout(){ // v11（修正7）: 撮影取得が返ってこ�
   ]);
 }
 photoBtnEl.addEventListener('click',function(){
-  if(photoBusy)return; photoBusy=true; photoPhase='撮影中';
-  captureWithTimeout().then(composePhoto).then(function(blob){
-    photoBusy=false;
-    if(!blob){
-      // 撮影画像が取得できなかった場合でも、BOX→HPの経路が死なないよう中央サンタは必ず出す
-      showPhotoNotice('撮影できませんでしたが、サンタを呼びます',3500);
-      setTimeout(startPhotoSanta,500);
-      return;
-    }
-    photoPhase='保存済み';
+  if(photoBusy)return; photoBusy=true; setPhotoBtnBusy(true); photoPhase='撮影中';
+  showPhotoNotice('📷 撮影しています…',2500); // v13: タップ直後に反応を見せる
+  captureWithTimeout().then(function(dataUrl){
+    if(!dataUrl){ photoFlowFailed(); return null; }
+    photoPhase='合成中'; // v13: 段階表示（撮影できたら合成へ）
+    return composePhoto(dataUrl);
+  }).then(function(blob){
+    if(!blob){ if(photoPhase!=='撮影失敗')photoFlowFailed(); return; } // 撮影失敗は前段で処理済み／合成失敗はここで失敗扱いにする
+    photoPhase='保存中'; // v13: 従来は保存前に「保存済み」と出す誤りがあったため、保存完了後に回す
     savePhotoBlob(blob).then(function(){
+      photoPhase='保存済み'; photoBusy=false; setPhotoBtnBusy(false);
       setTimeout(startPhotoSanta,500); // 保存の0.5秒後にサンタ＋BOXを画面中央へ（追加指示: 1秒→0.5秒）
     }).catch(function(){
+      photoPhase='保存済み'; photoBusy=false; setPhotoBtnBusy(false);
       setTimeout(startPhotoSanta,500); // 保存経路で例外が出ても中央サンタは出す
     });
   }).catch(function(){
-    photoBusy=false;
-    showPhotoNotice('撮影できませんでしたが、サンタを呼びます',3500);
-    setTimeout(startPhotoSanta,500);
+    if(photoPhase!=='撮影失敗')photoFlowFailed();
   });
 });
 
