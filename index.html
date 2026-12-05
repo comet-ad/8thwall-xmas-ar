@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v13（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v14（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -38,8 +38,9 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 /* --- フォトフレーム（v11・修正5でデザイン変更: ゆめかわピンククリスマス）: 画面固定オーバーレイ。カメラの向きに依存せず出し続ける --- */
 #photoFrame{position:fixed;inset:0;z-index:15;display:none;pointer-events:none}
 #frameCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#frameTitle{position:absolute;top:6.5vh;left:0;right:0;transform:translateY(-50%);text-align:center;font-family:'Kaisei Decol',serif;font-weight:700;font-size:min(9vw,42px);letter-spacing:.08em;color:#FFF9FB;text-shadow:0 0 12px rgba(255,159,191,.85),0 0 26px rgba(255,159,191,.85),2px 3px 0 #F27CA7}
-#frameSub{position:absolute;top:calc(6.5vh + min(6.6vw,31px));left:0;right:0;text-align:center;font-family:'Mountains of Christmas',cursive;font-weight:700;font-size:min(3.8vw,18px);letter-spacing:.32em;color:#FFD9E8;text-shadow:0 0 10px rgba(255,159,191,.7),0 1px 3px rgba(0,0,0,.4);opacity:0;transition:opacity 1s ease}
+#frameTitle{position:absolute;top:11.2vh;left:0;right:0;transform:translateY(-50%);text-align:center;font-family:'Kaisei Decol',serif;font-weight:700;font-size:min(9vw,42px);letter-spacing:.08em;color:#FFF9FB;text-shadow:0 0 12px rgba(255,159,191,.85),0 0 26px rgba(255,159,191,.85),2px 3px 0 #F27CA7;opacity:0;transition:opacity .5s ease}
+#frameTitle.on{opacity:1}
+#frameSub{position:absolute;top:calc(11.2vh + min(6.6vw,31px));left:0;right:0;text-align:center;font-family:'Mountains of Christmas',cursive;font-weight:700;font-size:min(3.8vw,18px);letter-spacing:.32em;color:#FFD9E8;text-shadow:0 0 10px rgba(255,159,191,.7),0 1px 3px rgba(0,0,0,.4);opacity:0;transition:opacity 1s ease}
 #frameSub.on{opacity:1}
 /* --- 写真ボタン（v11・修正6: フレーム出現＝録画終了後に、フレーム下辺の下へ出現させる） --- */
 #photoBtn{position:fixed;left:50%;bottom:3.2vh;transform:translateX(-50%);z-index:26;display:none;padding:13px 24px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:16px;box-shadow:0 2px 12px rgba(0,0,0,.55)}
@@ -1547,18 +1548,59 @@ document.getElementById('videoDelete').addEventListener('click',function(){ disc
 // サンタが1周以上したら、カメラの向きに関係なく画面に固定された
 // フォトフレーム風の演出を出す。実装は画面固定オーバーレイ
 // （DOM＋2Dキャンバス）で、ARの3D空間に依存しない確実な方式。
-// 光の粒が画面上から集まって枠になり、枠の周りにクリスマスの
-// モチーフがちりばめられ、上部に「メリークリスマス」（Kaisei Decol）が入る。
+// 枠の周りにクリスマスのモチーフがちりばめられ、上部に
+// 「メリークリスマス」（Kaisei Decol）が入る。
 // フレームはカメラを動かしても消えず、出続ける（もう一度見るで仕切り直し）。
 // v11: デザインは調査書第3章「ゆめかわピンククリスマス」に全面変更し、
 // 出現した時点で録画を終了する（修正6・animate側で停止）。
+// v14: 出現アニメーションを「光の粒が中央へ集まる→七色の玉→白フラッシュ→
+// フレーム出現」へ変更し、下部へ顔2点（サンタ／トナカイ）とクレジットを追加、
+// タイトルを 11.2vh へ下げた（プレビューv02承認済み）。
 // ============================================================
 var photoFrameEl=document.getElementById('photoFrame');
 var frameCanvasEl=document.getElementById('frameCanvas');
 var frameCtx=frameCanvasEl.getContext('2d');
 var frameSubEl=document.getElementById('frameSub');
+var frameTitleEl=document.getElementById('frameTitle');
 var photoBtnEl=document.getElementById('photoBtn');
 var frameShown=false, frameActive=false, frameStartMs=0, frameParts=[];
+// ---------- フレーム下部の顔イラスト（v14） ----------
+// プレビューv02（work-frame/make_preview_v02.py）の配置を、表示（frameCanvas）と
+// 撮影画像（paintFrame 共用）の両方へ同じ数値で適用する。下部左にサンタの顔
+// （santa-face.png）、下部右にトナカイ（reindeer-alpha.png の上部86.5%＝
+// バスト切り取り＋下端フェード）。画像の読み込み完了を待ってから描くため、
+// ロード状態をフラグと Promise で管理し、撮影合成（composePhoto）も
+// faceImagesReady() を待ってから描き込む（未読込で顔が抜ける事故防止）。
+var santaFaceImg=new Image(), santaFaceReady=false;
+var reindeerImg=new Image(), reindeerReady=false, reindeerBustCv=null;
+function makeReindeerBust(img){ // バスト切り取り（上部86.5%）＋下端フェード（プレビューv02準拠: 下端で alpha 約0.15まで）
+  try{
+    var bw2=img.naturalWidth, bh2=Math.round(img.naturalHeight*0.865);
+    if(!bw2||!bh2)return null;
+    var cv=document.createElement('canvas'); cv.width=bw2; cv.height=bh2;
+    var c2=cv.getContext('2d');
+    c2.drawImage(img,0,0,bw2,bh2,0,0,bw2,bh2);
+    var fade=Math.max(8,Math.round(bh2*0.054)); // プレビューでは 26px/バスト高478px ≒ 5.4%
+    var gr=c2.createLinearGradient(0,bh2-fade,0,bh2);
+    gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,0.85)');
+    c2.globalCompositeOperation='destination-out';
+    c2.fillStyle=gr; c2.fillRect(0,bh2-fade,bw2,fade);
+    c2.globalCompositeOperation='source-over';
+    return cv;
+  }catch(e){ return null; }
+}
+var faceLoadPromise=new Promise(function(res){
+  var done=0;
+  function fin(){ if(++done>=2)res(true); }
+  santaFaceImg.onload=function(){ santaFaceReady=true; fin(); };
+  santaFaceImg.onerror=fin;
+  reindeerImg.onload=function(){ reindeerBustCv=makeReindeerBust(reindeerImg); reindeerReady=!!reindeerBustCv; fin(); };
+  reindeerImg.onerror=fin;
+  setTimeout(function(){ res(true); },3000); // どちらかが来なくても撮影フローは止めない
+});
+santaFaceImg.src=ASSET_BASE+'santa-face.png';
+reindeerImg.src=ASSET_BASE+'reindeer-alpha.png';
+function faceImagesReady(){ return faceLoadPromise; }
 function sizeFrameCanvas(){
   var dpr=Math.min(window.devicePixelRatio||1,2);
   frameCanvasEl.width=Math.round(window.innerWidth*dpr); frameCanvasEl.height=Math.round(window.innerHeight*dpr);
@@ -1725,6 +1767,53 @@ function titleFontPx(w){ // DOMタイトル（min(9vw,42px)）と canvas 側の�
   var cssW=window.innerWidth||w;
   return Math.min(w*0.09, 42*(w/cssW));
 }
+function drawFrameFaces(ctx,w,h,g,el,forPhoto){ // v14: フレーム下部の顔2点（プレビューv02の数値が正）
+  // プレビュー（1080×1920）: サンタ幅490px＝45.37%w・中心(262, 下辺-50px)、
+  // トナカイ（バスト）幅460px＝42.59%w・中心(810, 下辺-50px)。
+  // 傾きは「ハの字」: 頭が中央側へ倒れる向き。Canvas の rotate は正で時計回りの
+  // ため、プレビュー（PIL）のサンタ-11°／トナカイ+11°は Canvas では符号が逆になる。
+  var a=forPhoto?1:Math.min(1,Math.max(0,(el-1.05)/0.5)); // フレーム本体が出た後にふわりと出す（撮影用は常時1）
+  if(a<=0)return;
+  var cyF=g.y1-h*0.0260; // 中心はフレーム下辺の 50/1920 ≒ 2.60%h 上
+  if(santaFaceReady){
+    var sw=w*0.4537, sh=sw*(santaFaceImg.naturalHeight/santaFaceImg.naturalWidth);
+    ctx.save(); ctx.globalAlpha=a;
+    ctx.translate(w*0.2426,cyF); ctx.rotate(11*Math.PI/180); // サンタ: 頭が右（中央側）へ
+    ctx.shadowColor='rgba(10,6,26,0.45)'; ctx.shadowBlur=sw*0.03; ctx.shadowOffsetY=sw*0.02; // プレビューの柔らかい影に相当
+    ctx.drawImage(santaFaceImg,-sw/2,-sh/2,sw,sh);
+    ctx.restore();
+  }
+  if(reindeerReady&&reindeerBustCv){
+    var rw=w*0.4259, rh=rw*(reindeerBustCv.height/reindeerBustCv.width);
+    ctx.save(); ctx.globalAlpha=a;
+    ctx.translate(w*0.75,cyF); ctx.rotate(-11*Math.PI/180); // トナカイ: 頭が左（中央側）へ
+    ctx.shadowColor='rgba(10,6,26,0.45)'; ctx.shadowBlur=rw*0.03; ctx.shadowOffsetY=rw*0.02;
+    ctx.drawImage(reindeerBustCv,-rw/2,-rh/2,rw,rh);
+    ctx.restore();
+  }
+}
+function drawFrameCredit(ctx,w,h,g,el,forPhoto){ // v14: クレジット「企画 株式会社コメット」（プレビューv02の数値が正）
+  // フレーム下辺のすぐ下（+30px/1080w ≒ 2.78%w）・中央（中心は 16px/1080w ≒
+  // 1.48%w 左へずらし、拡大した顔に最後の文字が隠れないようにする）。
+  // 顔と重なる部分でも読めるよう、紺色の柔らかい光背を敷く（プレビュー準拠）。
+  var a=forPhoto?1:Math.min(1,el/1.2);
+  if(a<=0)return;
+  var fp=w*0.0259; // 28px/1080w
+  var ccx=w/2-w*0.0148, cy=g.y1+w*0.0278, txt='企画 株式会社コメット';
+  ctx.save();
+  ctx.globalAlpha=a;
+  ctx.font=fp+'px "Kaisei Decol",serif';
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  var gg=Math.max(1,w*0.0028); // 光背の広がり（3px/1080w）
+  ctx.fillStyle='rgba(16,14,44,0.92)';
+  for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++)ctx.fillText(txt,ccx+dx*gg,cy+dy*gg);
+  ctx.shadowColor='rgba(16,14,44,0.9)'; ctx.shadowBlur=w*0.006;
+  ctx.fillText(txt,ccx,cy);
+  ctx.shadowBlur=0;
+  ctx.fillStyle='rgba(242,124,167,0.78)'; ctx.fillText(txt,ccx+gg*0.7,cy+gg*0.7); // 淡ピンクのオフセット影（タイトルと同じ手法）
+  ctx.fillStyle=FR.milk; ctx.fillText(txt,ccx,cy);
+  ctx.restore();
+}
 function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用で共通のフレーム描画（仕様3.6）
   var g=frameGeom(w,h), u=g.u, v=g.v, cx=w/2;
   var bandA=forPhoto?1:Math.min(1,el/1.2); // 帯まわりは出現時に薄くフェードインする
@@ -1792,7 +1881,12 @@ function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用�
     var SP=sps[si2], sa=forPhoto?(0.55+0.4*Math.abs(Math.sin(si2*2.39))):(0.45+0.55*Math.abs(Math.sin(nowMs*0.0024+si2*1.93)));
     ctx.save(); ctx.globalAlpha=sa*Math.min(1,el/1.2); mSparkle(ctx,SP.x,SP.y,SP.s,SP.color); ctx.restore();
   }
+  // フレーム下部の顔2点（v14）: モチーフより手前に描き、下辺をまたいで
+  // 内側へのぞき込む「ハの字」配置にする（数値は drawFrameFaces 側）
+  drawFrameFaces(ctx,w,h,g,el,forPhoto);
   // タイトル脇の天使の羽（タイトル幅を実測して両脇へ）
+  // v14: タイトルを 11.2vh へ下げたのに合わせ、羽も同じ高さへ。書体変更で
+  // タイトル幅が広がり画面端へ押し出されたため、小さくして内側へ寄せて残す。
   var tfp=titleFontPx(w);
   ctx.save();
   ctx.font='700 '+tfp+'px "Kaisei Decol",serif';
@@ -1800,8 +1894,8 @@ function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用�
   var wingLt=(el-(1.0+4*0.08))/0.45, wingSc=bounceScale(wingLt);
   if(wingSc>0){
     ctx.globalAlpha=Math.min(1,Math.max(0,wingLt*2));
-    mWing(ctx,cx-twHalf-u*6.2,v*6.5,7*u,1);
-    mWing(ctx,cx+twHalf+u*6.2,v*6.5,7*u,-1);
+    mWing(ctx,cx-twHalf-u*3.2,v*11.2,4.6*u,1);
+    mWing(ctx,cx+twHalf+u*3.2,v*11.2,4.6*u,-1);
   }
   ctx.restore();
   // 撮影画像用: タイトルと副題も描く（表示用は DOM の #frameTitle / #frameSub が担う）
@@ -1810,52 +1904,125 @@ function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用�
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.font='700 '+tfp+'px "Kaisei Decol",serif';
     ctx.shadowColor=FR.glow;
-    ctx.fillStyle=FR.titleShadow; ctx.fillText('メリークリスマス',cx+Math.max(2,w*0.005),v*6.5+Math.max(2,w*0.006)); // 濃ピンクのオフセット影
-    ctx.shadowBlur=tfp*0.35; ctx.fillStyle=FR.milk; ctx.fillText('メリークリスマス',cx,v*6.5);
+    ctx.fillStyle=FR.titleShadow; ctx.fillText('メリークリスマス',cx+Math.max(2,w*0.005),v*11.2+Math.max(2,w*0.006)); // 濃ピンクのオフセット影
+    ctx.shadowBlur=tfp*0.35; ctx.fillStyle=FR.milk; ctx.fillText('メリークリスマス',cx,v*11.2);
     ctx.shadowBlur=tfp*0.18; ctx.shadowColor=FR.glow;
     ctx.font='700 '+Math.round(tfp*0.42)+'px "Mountains of Christmas",cursive';
     try{ ctx.letterSpacing=Math.round(tfp*0.10)+'px'; }catch(e){}
-    ctx.fillStyle='#FFD9E8'; ctx.fillText('Merry Christmas ♡',cx,v*6.5+tfp*0.85);
+    ctx.fillStyle='#FFD9E8'; ctx.fillText('Merry Christmas ♡',cx,v*11.2+tfp*0.85);
     ctx.restore();
   }
+  // クレジット（v14）: 表示・撮影の両方へ、フレーム下辺のすぐ下・中央に入れる
+  drawFrameCredit(ctx,w,h,g,el,forPhoto);
 }
 function frameBandTargets(w,h){ // 光の粒の目標点列（帯の中心線の周）
   var g=frameGeom(w,h);
   return rrPoints(g.x0+g.bw/2,g.y0+g.bw/2,(g.x1-g.x0)-g.bw,(g.y1-g.y0)-g.bw,Math.max(1,g.r-g.bw/2),Math.max(10,w*0.014));
 }
+// ---------- フレーム出現アニメーション（v14） ----------
+// サンタ1周のタイミングで: (a)光の粒が画面中央へ集まる（〜1.15秒）→
+// (b)光の玉になり七色に輝く（〜2.15秒）→ (c)白のフラッシュで画面が
+// 一旦白飛びする（ピーク2.35秒）→ (d)フレームが現れる（〜2.95秒で完了）。
+// 写真ボタンはアニメーション完了後（frameAnimDone）に出す。演出中も
+// AR本体（雪・周回）は止めない（この関数はフレーム用キャンバスだけを描く）。
+var FRAME_ANIM={gather:1.15, ball:2.15, peak:2.35, end:2.95};
+var frameAnimDone=false, frameGather=[];
 function showPhotoFrame(){
   if(frameShown)return;
   frameShown=true; frameActive=true; frameStartMs=performance.now();
+  frameAnimDone=false;
   sizeFrameCanvas();
   var w=frameCanvasEl.width, h=frameCanvasEl.height, targets=frameBandTargets(w,h);
   frameParts=targets.map(function(p,i){
     return {tx:p[0],ty:p[1],sx:Math.random()*w,sy:Math.random()*h,delay:Math.random()*0.45,ph:Math.random()*6.28,sz:(1.4+Math.random()*2.0)*(w/400),col:(i%10<6)?'#ffffff':((i%10<9)?'#FF9FBF':'#FFE3A3')}; // 仕様3.5: 粒の色は白6:ピンク3:金1
   });
+  frameGather=[]; // 出現アニメーション用: 画面中央へ集まる光の粒
+  for(var gi=0;gi<110;gi++){
+    frameGather.push({sx:Math.random()*w,sy:Math.random()*h,ang:Math.random()*6.28,ph:Math.random()*6.28,sz:(1.4+Math.random()*2.0)*(w/400),col:(gi%10<6)?'#ffffff':((gi%10<9)?'#FF9FBF':'#FFE3A3')});
+  }
+  if(frameTitleEl)frameTitleEl.classList.remove('on'); // タイトル・副題はフレーム出現後にフェードインさせる
+  if(frameSubEl)frameSubEl.classList.remove('on');
   photoFrameEl.style.display='block';
 }
 function hidePhotoFrame(){
-  frameShown=false; frameActive=false; frameParts=[];
+  frameShown=false; frameActive=false; frameParts=[]; frameGather=[]; frameAnimDone=false;
   photoFrameEl.style.display='none';
+  if(frameTitleEl)frameTitleEl.classList.remove('on');
   if(frameSubEl)frameSubEl.classList.remove('on');
+}
+function drawGatherOrBall(ctx,w,h,now,el){ // 出現アニメーション (a)集光 と (b)七色の玉
+  var u=w/100, cxB=w/2, cyB=h*0.45; // 集まる先は画面中央（フレームの中心付近）
+  var inBall=el>=FRAME_ANIM.gather;
+  var elB=inBall?Math.min(1,(el-FRAME_ANIM.gather)/(FRAME_ANIM.ball-FRAME_ANIM.gather)):0;
+  var rB=u*(1.6+2.4*elB)*(1+0.05*Math.sin(now*0.01)); // 玉の半径（集光中は使わない）
+  var p=inBall?1:mClamp(el/FRAME_ANIM.gather), e2=p*p*(3-2*p);
+  for(var i=0;i<frameGather.length;i++){
+    var P=frameGather[i], x, y;
+    if(inBall){ // 玉の周りを粒が回りながらきらめく
+      var rr=rB*(1.25+0.22*Math.sin(P.ph+now*0.004)), aa=P.ang+now*0.0016*(i%2?1:-1);
+      x=cxB+Math.cos(aa)*rr; y=cyB+Math.sin(aa)*rr*0.92;
+    }else{ // 画面上のランダムな位置から、渦を巻きながら中央へ
+      var lx=P.sx+(cxB-P.sx)*e2, ly=P.sy+(cyB-P.sy)*e2, sw=(1-e2)*u*5;
+      x=lx+Math.cos(P.ang+now*0.002)*sw; y=ly+Math.sin(P.ang+now*0.002)*sw;
+    }
+    ctx.save();
+    ctx.globalAlpha=inBall?(0.5+0.4*Math.sin(now*0.006+P.ph)):Math.max(0.2,p);
+    ctx.fillStyle=P.col;
+    ctx.shadowColor='rgba(255,190,215,.95)'; ctx.shadowBlur=10;
+    ctx.beginPath(); ctx.arc(x,y,P.sz,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
+  if(inBall){ // 七色に輝く光の玉（色相が回り続ける）
+    var hue=(now*0.20)%360;
+    ctx.save();
+    for(var gi2=3;gi2>=1;gi2--){
+      var gr=ctx.createRadialGradient(cxB,cyB,0,cxB,cyB,rB*(1+gi2*0.85));
+      gr.addColorStop(0,'hsla('+((hue+gi2*45)%360)+',100%,72%,'+(0.16+0.04*gi2)+')');
+      gr.addColorStop(1,'hsla('+((hue+gi2*45)%360)+',100%,72%,0)');
+      ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(cxB,cyB,rB*(1+gi2*0.85),0,Math.PI*2); ctx.fill();
+    }
+    var core=ctx.createRadialGradient(cxB,cyB,0,cxB,cyB,rB);
+    core.addColorStop(0,'rgba(255,255,255,0.98)');
+    core.addColorStop(0.45,'hsla('+hue+',100%,78%,0.95)');
+    core.addColorStop(0.8,'hsla('+((hue+70)%360)+',100%,62%,0.85)');
+    core.addColorStop(1,'hsla('+((hue+140)%360)+',100%,60%,0)');
+    ctx.fillStyle=core; ctx.beginPath(); ctx.arc(cxB,cyB,rB,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
 }
 function updatePhotoFrame(now){
   if(!frameActive)return;
   var w=frameCanvasEl.width, h=frameCanvasEl.height, ctx=frameCtx;
   var el=(now-frameStartMs)/1000;
   ctx.clearRect(0,0,w,h);
-  paintFrame(ctx,w,h,now,el,false);
-  // 光の粒: 画面上のランダムな位置から帯の目標点へ集まり、到着後はきらめく
-  for(var i=0;i<frameParts.length;i++){
-    var P=frameParts[i], p=mClamp((el-P.delay)/1.5), e2=p*p*(3-2*p);
-    var x=P.sx+(P.tx-P.sx)*e2, y=P.sy+(P.ty-P.sy)*e2;
-    var al=(p>=1)?(0.55+0.45*Math.sin(now*0.003+P.ph)):Math.max(0.15,p);
-    ctx.save(); ctx.globalAlpha=al;
-    ctx.fillStyle=P.col;
-    ctx.shadowColor='rgba(255,190,215,.95)'; ctx.shadowBlur=10;
-    ctx.beginPath(); ctx.arc(x,y,P.sz,0,Math.PI*2); ctx.fill(); ctx.restore();
+  if(el<FRAME_ANIM.ball){ // (a)集光 → (b)七色の玉
+    drawGatherOrBall(ctx,w,h,now,el);
+    return;
   }
-  // 副題はモチーフが出そろう頃（1.2秒）にフェードイン
-  if(el>1.2&&frameSubEl&&!frameSubEl.classList.contains('on'))frameSubEl.classList.add('on');
+  if(el<FRAME_ANIM.peak){ // (c)白フラッシュへ向けて玉のまま白く染め上げる
+    drawGatherOrBall(ctx,w,h,now,el);
+    ctx.save(); ctx.globalAlpha=(el-FRAME_ANIM.ball)/(FRAME_ANIM.peak-FRAME_ANIM.ball);
+    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.restore();
+    return;
+  }
+  // (d)フレーム出現: フラッシュのピークからフレーム側の時間軸（el2）を始める
+  var el2=el-FRAME_ANIM.peak;
+  paintFrame(ctx,w,h,now,el2,false);
+  // 帯の粒は到着済みの位置で静かにきらめく（出現後は帯へ集まる旧演出は使わない）
+  for(var i=0;i<frameParts.length;i++){
+    var P2=frameParts[i];
+    ctx.save(); ctx.globalAlpha=0.55+0.45*Math.sin(now*0.003+P2.ph);
+    ctx.fillStyle=P2.col;
+    ctx.shadowColor='rgba(255,190,215,.95)'; ctx.shadowBlur=10;
+    ctx.beginPath(); ctx.arc(P2.tx,P2.ty,P2.sz,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
+  if(el<FRAME_ANIM.end){ // フラッシュの残光が引いていく中でフレームが見えてくる
+    ctx.save(); ctx.globalAlpha=1-(el-FRAME_ANIM.peak)/(FRAME_ANIM.end-FRAME_ANIM.peak);
+    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.restore();
+  }
+  // タイトル・副題はフレーム出現後にフェードイン（副題はモチーフが出そろう頃）
+  if(el2>0.15&&frameTitleEl&&!frameTitleEl.classList.contains('on'))frameTitleEl.classList.add('on');
+  if(el2>1.2&&frameSubEl&&!frameSubEl.classList.contains('on'))frameSubEl.classList.add('on');
+  if(el>=FRAME_ANIM.end&&!frameAnimDone)frameAnimDone=true; // 写真ボタンはこの後に出現（animate側）
 }
 // 写真合成用: DOMフレームと同じ見た目を、撮影画像の上に2Dで描き直す（paintFrame を共用）
 function drawPhotoFrame(ctx,w,h){
@@ -1921,6 +2088,7 @@ function composePhoto(dataUrl){ // ベース画像へフレームを重ねた最
   return new Promise(function(resolve){
     dataUrl=normalizeShotData(dataUrl); // v13: 生base64が来ても data URL 化してから読み込む
     if(!dataUrl){ resolve(null); return; }
+    faceImagesReady().then(function(){ // v14: 顔イラストの読み込み完了を待ってから描き込む（未読込で顔が抜ける事故防止）
     var img=new Image();
     img.onload=function(){
       try{
@@ -1934,6 +2102,7 @@ function composePhoto(dataUrl){ // ベース画像へフレームを重ねた最
     };
     img.onerror=function(){ resolve(null); };
     img.src=dataUrl;
+    }); // v14: faceImagesReady().then の閉じ
   });
 }
 function downloadPhotoBlob(blob){
@@ -2149,7 +2318,7 @@ if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2){
 updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新（v10: 中止中のため実際には待機のまま）
 updatePhotoSanta(now,time); // v10（追加指示）: 写真保存後の中央サンタ＋BOX
 updatePhotoFrame(now); // v10（変更2）: フォトフレームの光の粒アニメーション
-photoBtnEl.style.display=frameShown?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現（＝録画終了）後に、フレーム下辺の下へ出現させる
+photoBtnEl.style.display=(frameShown&&frameAnimDone)?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現後に、フレーム下辺の下へ出現させる／v14: 出現アニメーション（集光→七色の玉→白フラッシュ→フレーム）完了後に出現させる
 // v08（修正5）: 空タイムラインの開始で自動で動画撮影を始め、終了で止める
 // v12（修正1）: 自動録画は一旦中止中のため開始しない（停止側は録画が始まっていなければ無害）
 if(!VIDEO_SUSPENDED&&skyLocked&&start&&!recStartedForRun){ recStartedForRun=true; startVideoRecording(); }
@@ -2157,7 +2326,7 @@ if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoReco
 
 // UI文案は design-spec.md §5.2 の確定文に寄せる（GATHER中は文字への集中を妨げないため無表示）
 // v06: セグメンテーションが「空でない」と言っている間・空を失った間は屋外ガイドを出す。
-phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?((segFresh&&!skyGateOk)?'屋外で空に向けてください':'スマホを真上の空に向けてください'): frameShown?'📸 フレームが出ました。下の写真ボタンで撮影できます': t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
+phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?((segFresh&&!skyGateOk)?'屋外で空に向けてください':'スマホを真上の空に向けてください'): frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
 var videoStateTxt=VIDEO_SUSPENDED?'動画：中止中':({recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''); // v11（修正1）／v12（修正1）: 中止中はその旨を明示する
 var statusTxt='状態：'+(xrRunning?'ARモード':'プレビュー')+'／'+(segActive?('空 '+Math.round(skyRatio*100)+'%'):(skyLocked?'空ロック中':'空を探しています'))+'／'+(MASTHEAD_SUSPENDED?'題字：中止中':(mastheadTracked?'題字を検出':(mState==='run'?'題字デモ再生中':'題字を探しています')))+'／場面：'+phaseLabel(t)+(videoStateTxt?('／動画：'+videoStateTxt):'')+(photoPhase?('／写真：'+photoPhase):''); // v07: 現在フェーズも表示する／v10: 題字中止中はその旨を表示／v11: 動画・写真の状態も追えるようにする
