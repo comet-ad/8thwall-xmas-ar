@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v03（公開用・統合版）</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font-family:sans-serif}
+#c{position:fixed;inset:0;display:block}
+#ui{position:fixed;left:12px;top:12px;color:#fff;text-shadow:0 1px 4px #000;z-index:10;pointer-events:none}
+#ui h1{font-size:18px;margin:0 0 4px} #ui p{font-size:12px;margin:2px 0;opacity:.9}
+#gyro{position:fixed;right:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#e63946;color:#fff}
+#mastheadBtn{position:fixed;left:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#1d4ed8;color:#fff}
+#giftHint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:10;display:none;padding:10px 16px;border-radius:999px;background:rgba(198,18,45,.92);color:#fff;font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap}
+#startOverlay{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,10,28,.88);color:#fff;text-align:center;padding:24px}
+#startOverlay h1{font-size:26px;margin:0 0 10px} #startOverlay p{font-size:14px;margin:4px 0;opacity:.92}
+#startOverlay small{font-size:11px;opacity:.7;margin-top:14px;line-height:1.6}
+#startBtn{margin-top:20px;padding:14px 34px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:17px}
+#holdBtns{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:10;display:none;gap:10px}
+#holdBtns button{padding:10px 18px;border:0;border-radius:999px;background:rgba(20,40,90,.9);color:#fff;font-size:14px}
+#toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:20;display:none;padding:10px 16px;border-radius:10px;background:rgba(0,0,0,.85);color:#fff;font-size:13px;white-space:nowrap}
+#muteBtn{position:fixed;right:12px;top:12px;z-index:20;padding:9px 13px;border:0;border-radius:999px;background:rgba(20,40,90,.85);color:#fff;font-size:13px}
+</style>
+
+<!-- ============================================================
+実機AR（8thWall 現行方式・self-hosting）:
+※旧来の App Key 方式（apps.8thwall.com/xrweb?appKey=...）は
+  ホスト型プラットフォーム終了（2026-02-28）に伴い使用不可。
+  現行はアカウント・App Key 不要で、エンジンバイナリを CDN /
+  npm / フルダウンロードで読み込む方式（調査書
+  research/8thwall-tech-research.md §1 参照）。
+※下記のエンジン読み込みタグは既定で有効。CDNへ接続できない
+  開発環境では自動的に通常3Dプレビューへフォールバックする。
+  配信時は検証した版でピン留めし、自前HTTPSホスティングへ
+  バイナリ一式を同梱（self-host）することを推奨する。
+  data-preload-chunks="slam": World Tracking / Image Targets 用。
+============================================================ -->
+<script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
+<!-- ============================================================
+【8thWall Image Target 差し替え箇所（長崎新聞題字）】
+self-hosting方式では題字ターゲットはコンソール登録ではなく、
+題字画像から生成したターゲットデータをプロジェクト側で用意する。
+1) ターゲット画像は実物ファイルを正とする:
+   assets/nagasaki-shimbun-masthead.jpg（253×624、縦長。
+   青い波模様の地に黒の縦書き「長崎新聞」／ユーザー提供済み）。
+   この画像から生成したターゲットデータ（JSON等）を assets/ へ置く。
+2) 下部スクリプト「長崎新聞題字」セクションの差し替え箇所で
+   XR8.XrController.configure({imageTargetData: [...]}) にそのデータを渡し、
+   MASTHEAD_TARGET_NAME（'nagasaki-shimbun-masthead'＝画像のベース名）と名前を一致させる。
+   プレビューの題字カードのテクスチャにも同じ実物画像を使う。
+3) 検出/ロスト時は onMastheadTargetFound / onMastheadTargetLost が
+   呼ばれる想定で、実機接続部は同セクション内に分離してある。
+   プレビュー（フォールバック）では題字カードが画面中央付近に
+   入った判定、または「題字デモ開始」ボタンで同じ演出が発動する。
+============================================================ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+<h1>🎄 メリークリスマス AR（プレビュー）</h1>
+<p>ドラッグ／スワイプで見回せます。スマホを空に向けるイメージでご覧ください。</p>
+<p id="phase">スマホを空に向けてください</p>
+</div>
+<button id="gyro">ジャイロを許可</button>
+<button id="muteBtn">🔊 BGM</button>
+<button id="mastheadBtn">題字デモ開始</button>
+<div id="giftHint">🎁 プレゼントBOXをタップすると長崎新聞HPへ</div>
+<div id="holdBtns"><button id="replayBtn">もう一度見る</button><button id="photoBtn">写真を撮る</button></div>
+<div id="toast">ホームボタンと音量ボタンで撮影できます</div>
+<!-- 開始画面（design-spec.md §5.1 の確定文案） -->
+<div id="startOverlay">
+<h1>空飛ぶサンタのクリスマス</h1>
+<p>スマホを空に向けると、雪と光のクリスマスが始まります</p>
+<button id="startBtn">ARをはじめる</button>
+<small>カメラの使用を許可してください。周囲の安全を確認してから遊んでください。</small>
+</div>
+
+<script>
+(function(){
+'use strict';
+// ---------- 基本セットアップ ----------
+var canvas=document.getElementById('c');
+var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x06122e);
+scene.fog=new THREE.FogExp2(0x06122e,0.012);
+var camera=new THREE.PerspectiveCamera(68,window.innerWidth/window.innerHeight,0.1,300);
+camera.position.set(0,0,6);
+
+// ---------- 8thWall 現行方式（self-hosting／App Key不要） ----------
+// エンジンは head の <script async data-preload-chunks="slam"> で読み込む。
+// ロード完了は 'xrloaded' イベントで通知されるため、即時参照ではなく
+// イベント＋既存チェックの両対応にする。失敗時はプレビューが継続する。
+var isXR8=false;
+function initXR8(){
+  if(isXR8||typeof window.XR8==='undefined')return;
+  try{
+    var XR8=window.XR8;
+    if(XR8.addCameraPipelineModules){
+      var mods=[];
+      if(XR8.GlTextureRenderer&&XR8.GlTextureRenderer.pipelineModule)mods.push(XR8.GlTextureRenderer.pipelineModule());
+      if(XR8.Threejs&&XR8.Threejs.pipelineModule)mods.push(XR8.Threejs.pipelineModule());
+      if(XR8.XrController&&XR8.XrController.pipelineModule)mods.push(XR8.XrController.pipelineModule()); // SLAM(6DoF)
+      if(XR8.LayersController&&XR8.LayersController.pipelineModule)mods.push(XR8.LayersController.pipelineModule()); // Sky Segmentation（任意の上乗せ）
+      if(mods.length)XR8.addCameraPipelineModules(mods);
+    }
+    if(XR8.Threejs&&XR8.Threejs.configure)XR8.Threejs.configure({});
+    // 実機統合時の接続点: XR8.Threejs の scene/camera に本シーンを寄せる。
+    XR8.run({canvas:canvas});
+    isXR8=true;
+  }catch(e){ isXR8=false; /* エンジンが使えなくてもプレビューは継続 */ }
+}
+if(typeof window.XR8!=='undefined')initXR8();
+else window.addEventListener('xrloaded',initXR8);
+
+// ライト（発光マテリアル中心だが陰影用に最低限）
+scene.add(new THREE.AmbientLight(0x8899ff,0.8));
+var moonLight=new THREE.DirectionalLight(0xffffff,0.7); moonLight.position.set(-5,12,4); scene.add(moonLight);
+
+// 月と星空
+var moon=new THREE.Mesh(new THREE.SphereGeometry(1.4,24,24),new THREE.MeshBasicMaterial({color:0xfff6c9}));
+moon.position.set(-13,13,-30); scene.add(moon);
+(function stars(){
+var n=400,pos=new Float32Array(n*3);
+for(var i=0;i<n;i++){pos[i*3]=(Math.random()-0.5)*120;pos[i*3+1]=Math.random()*45+3;pos[i*3+2]=-Math.random()*60-10;}
+var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.18,transparent:true,opacity:0.85})));
+})();
+
+// ---------- 雪（1,500個・奥行きあり・落下＋横揺れ） ----------
+var SNOW_N=1500, snowPos=new Float32Array(SNOW_N*3), snowSpeed=[];
+for(var i=0;i<SNOW_N;i++){
+snowPos[i*3]=(Math.random()-0.5)*70; snowPos[i*3+1]=Math.random()*38-4; snowPos[i*3+2]=-Math.random()*55+8;
+snowSpeed.push(0.7+Math.random()*1.6);
+}
+var snowGeo=new THREE.BufferGeometry(); snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
+var snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:0.22,transparent:true,opacity:0.95,depthWrite:false}));
+scene.add(snow);
+
+// ---------- サンタ＋トナカイ2頭＋そり（プリミティブのみ） ----------
+function mat(c,e){return new THREE.MeshStandardMaterial({color:c,emissive:e||c,emissiveIntensity:e?0.55:0.12,roughness:0.7});}
+function box(w,h,d,m){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);}
+function sph(r,m,s){var x=new THREE.Mesh(new THREE.SphereGeometry(r,s||16,s||16),m);return x;}
+function cyl(rt,rb,h,m){return new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,10),m);}
+
+function makeReindeer(lead){
+var g=new THREE.Group(), brown=mat(0x8a5a2b), dark=mat(0x5d3a17);
+var body=sph(0.55,brown); body.scale.set(1.45,0.9,0.8); g.add(body);
+var neck=cyl(0.16,0.2,0.65,brown); neck.position.set(0.72,0.38,0); neck.rotation.z=-0.7; g.add(neck);
+var head=box(0.55,0.34,0.34,brown); head.position.set(1.02,0.68,0); g.add(head);
+var nose=sph(0.09,mat(lead?0xff2222:0x331111,lead?0xff2222:0x000000)); nose.position.set(1.32,0.68,0); g.add(nose);
+// 角（枝分かれを円柱で表現）
+[-1,1].forEach(function(s){
+var a=cyl(0.025,0.035,0.62,dark); a.position.set(0.88,1.05,s*0.14); a.rotation.x=s*0.45; g.add(a);
+var b=cyl(0.02,0.025,0.32,dark); b.position.set(0.88,1.12,s*0.30); b.rotation.z=0.7; b.rotation.x=s*0.8; g.add(b);
+});
+// 脚4本
+[[0.45,-0.28],[0.45,0.28],[-0.45,-0.28],[-0.45,0.28]].forEach(function(p){
+var leg=cyl(0.05,0.04,0.62,dark); leg.position.set(p[0],-0.55,p[1]); g.add(leg);
+});
+return g;
+}
+
+function makeSantaSleigh(){
+var g=new THREE.Group();
+// そり（金色ランナー＋赤い荷台）※GLB差し替え用にサブグループ化
+var sleighPart=new THREE.Group(); g.add(sleighPart);
+var gold=mat(0xffc94d,0xffaa00);
+[-0.55,0.55].forEach(function(z){ var r=box(2.0,0.08,0.1,gold); r.position.set(0,-0.62,z); sleighPart.add(r);});
+var sleigh=box(1.7,0.55,1.15,mat(0xc1272d,0x550000)); sleigh.position.y=-0.25; sleighPart.add(sleigh);
+var bag=sph(0.42,mat(0x2e8b57,0x0a331f)); bag.position.set(-0.55,0.25,0); sleighPart.add(bag); // プレゼント袋
+// サンタ
+var santa=new THREE.Group(); santa.position.set(0.15,0.05,0);
+var body=cyl(0.28,0.42,0.75,mat(0xd62828,0x660000)); body.position.y=0.45; santa.add(body);
+var head=sph(0.27,mat(0xffd9b3)); head.position.y=1.05; santa.add(head);
+var beard=sph(0.22,mat(0xffffff)); beard.position.set(0.1,0.88,0); beard.scale.set(0.9,1.1,0.9); santa.add(beard);
+var hat=cyl(0.02,0.29,0.5,mat(0xd62828,0x660000)); hat.position.y=1.34; hat.rotation.z=-0.25; santa.add(hat);
+var pom=sph(0.09,mat(0xffffff)); pom.position.set(0.14,1.56,0); santa.add(pom);
+var arm=cyl(0.07,0.07,0.6,mat(0xd62828,0x660000)); arm.position.set(0.35,0.62,0.35); arm.rotation.z=-1.1; santa.add(arm); // 手を振る腕
+g.add(santa);
+// トナカイ2頭（前方に並べる）
+var r1=makeReindeer(true); r1.position.set(2.15,0.05,0.38); g.add(r1);
+var r2=makeReindeer(false); r2.position.set(2.15,0.05,-0.42); g.add(r2);
+// ハーネスの光
+var hg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.85,0,0.3),new THREE.Vector3(1.65,0.05,0.38),new THREE.Vector3(0.85,0,-0.3),new THREE.Vector3(1.65,0.05,-0.42)]);
+g.add(new THREE.LineSegments(hg,new THREE.LineBasicMaterial({color:0xffe27a})));
+g.scale.setScalar(0.85);
+g.userData.parts={sleigh:sleighPart,santa:santa,reindeer:[r1,r2]}; // GLB差し替え用参照
+return g;
+}
+var santaGroup=makeSantaSleigh(); santaGroup.visible=false; scene.add(santaGroup);
+
+// ---------- 光の軌跡（後方に残るポイント列・古いほど暗くフェード） ----------
+var TRAIL_N=360, trailPos=new Float32Array(TRAIL_N*3), trailCol=new Float32Array(TRAIL_N*3), trail=[];
+var trailGeo=new THREE.BufferGeometry();
+trailGeo.setAttribute('position',new THREE.BufferAttribute(trailPos,3));
+trailGeo.setAttribute('color',new THREE.BufferAttribute(trailCol,3));
+var trailPoints=new THREE.Points(trailGeo,new THREE.PointsMaterial({size:0.38,vertexColors:true,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+trailPoints.frustumCulled=false; scene.add(trailPoints);
+function pushTrail(p){
+trail.unshift(p.clone()); if(trail.length>TRAIL_N)trail.pop();
+for(var i=0;i<TRAIL_N;i++){
+var q=trail[Math.min(i,trail.length-1)]||p, f=1-i/TRAIL_N;
+trailPos[i*3]=q.x; trailPos[i*3+1]=q.y; trailPos[i*3+2]=q.z;
+trailCol[i*3]=1.0*f; trailCol[i*3+1]=0.82*f; trailCol[i*3+2]=0.35*f; // 金色にフェード
+}
+trailGeo.attributes.position.needsUpdate=true; trailGeo.attributes.color.needsUpdate=true;
+}
+
+// ---------- 「メリークリスマス」文字粒子（Canvasで描いてサンプリング） ----------
+function sampleText(){
+var cv=document.createElement('canvas'); cv.width=1400; cv.height=260;
+var ctx=cv.getContext('2d'); ctx.fillStyle='#000'; ctx.fillRect(0,0,cv.width,cv.height);
+ctx.fillStyle='#fff'; ctx.font='bold 168px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+ctx.fillText('メリークリスマス',cv.width/2,cv.height/2);
+var data=ctx.getImageData(0,0,cv.width,cv.height).data, pts=[];
+for(var y=0;y<cv.height;y+=5)for(var x=0;x<cv.width;x+=5){
+if(data[(y*cv.width+x)*4]>128) pts.push([(x-cv.width/2)/42,(cv.height/2-y)/42,-22]); // 空の奥に配置
+}
+return pts;
+}
+var targets=sampleText(), TEXT_N=targets.length;
+var textPos=new Float32Array(TEXT_N*3), textStart=[];
+for(var j=0;j<TEXT_N;j++){ // 初期位置はランダムに散らす
+var a=Math.random()*Math.PI*2, r=8+Math.random()*14;
+textStart.push([Math.cos(a)*r,7+Math.sin(a)*5,-22+Math.random()*6]);
+textPos[j*3]=textStart[j][0]; textPos[j*3+1]=textStart[j][1]; textPos[j*3+2]=textStart[j][2];
+}
+var textGeo=new THREE.BufferGeometry(); textGeo.setAttribute('position',new THREE.BufferAttribute(textPos,3));
+var textPoints=new THREE.Points(textGeo,new THREE.PointsMaterial({color:0xffd76a,size:0.30,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+textPoints.frustumCulled=false; scene.add(textPoints);
+
+// ---------- フォールバック見回し（マウス/タッチ/ジャイロ） ----------
+var yaw=0,pitch=0.28,drag=false,px=0,py=0; // 初期は少し上向き＝空を見る
+canvas.addEventListener('mousedown',function(e){drag=true;px=e.clientX;py=e.clientY;});
+window.addEventListener('mouseup',function(){drag=false;});
+window.addEventListener('mousemove',function(e){ if(!drag)return; yaw-=(e.clientX-px)*0.005; pitch+= (e.clientY-py)*0.005; px=e.clientX; py=e.clientY; pitch=Math.max(-0.2,Math.min(1.2,pitch));});
+canvas.addEventListener('touchstart',function(e){drag=true;px=e.touches[0].clientX;py=e.touches[0].clientY;},{passive:true});
+canvas.addEventListener('touchmove',function(e){ if(!drag)return; yaw-=(e.touches[0].clientX-px)*0.006; pitch+=(e.touches[0].clientY-py)*0.006; px=e.touches[0].clientX; py=e.touches[0].clientY; pitch=Math.max(-0.2,Math.min(1.2,pitch));},{passive:true});
+canvas.addEventListener('touchend',function(){drag=false;});
+window.addEventListener('deviceorientation',function(e){
+if(e.alpha===null)return;
+yaw=THREE.MathUtils.degToRad(e.alpha); pitch=THREE.MathUtils.degToRad(Math.max(-10,Math.min(70,(e.beta||45)-45))*0.6+0.28);
+});
+document.getElementById('gyro').addEventListener('click',function(){
+if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
+DeviceOrientationEvent.requestPermission().catch(function(){});
+}
+this.style.display='none';
+});
+
+// ============================================================
+// ---------- 長崎新聞題字（v02追加・空ARタイムラインとは独立） ----------
+// 題字が画面内にある時: 題字が扉のように開く → サンタが顔を出す
+// → プレゼントBOXを差し出す → BOXタップで長崎新聞HPへ。
+// ============================================================
+var NAGASAKI_HP_URL='https://www.nagasaki-np.co.jp/';
+
+// --- 8thWall実機側（Image Target）差し替え箇所 ---
+// self-hosting方式: ターゲット画像は実物ファイルを正とする。
+var MASTHEAD_IMAGE_URL='./assets/nagasaki-shimbun-masthead.jpg'; // 253×624・縦長（ユーザー提供）／v03: サイトルート基準
+var MASTHEAD_TARGET_NAME='nagasaki-shimbun-masthead'; // 画像ファイルのベース名と一致
+// 実機接続時は、この画像から生成したターゲットデータを assets/ に置き、
+//   XR8.XrController.configure({imageTargetData: [ /* 読み込んだターゲットデータ */ ]})
+// の形でエンジンへ渡すこと（ターゲットデータ自体は別途生成が必要）。
+function onMastheadTargetFound(detail){ // 題字を検出したら演出開始
+  // 実機ではここで mastheadGroup を検出ターゲットの姿勢へ追随させる。
+  startMastheadDemo();
+}
+function onMastheadTargetLost(detail){ // 題字を見失ったら待機状態へ戻す
+  if(mState!=='idle'){ mState='idle'; giftHintEl.style.display='none'; boxTappable=false; }
+}
+if(isXR8 && window.XR8 && window.XR8.addCameraPipelineModule){
+  try{
+    window.XR8.addCameraPipelineModule({
+      name:'nagasaki-masthead-listener',
+      listeners:[
+        {event:'reality.imagefound', process:function(e){ if(!e||e.name===MASTHEAD_TARGET_NAME||!e.name) onMastheadTargetFound(e); }},
+        {event:'reality.imagelost',  process:function(e){ if(!e||e.name===MASTHEAD_TARGET_NAME||!e.name) onMastheadTargetLost(e); }}
+      ]
+    });
+  }catch(e){ /* 実機接続はプロジェクト側設定に依存するため失敗してもプレビューは継続 */ }
+}
+
+// --- 題字カード（実物画像テクスチャを左右2枚のパネルへ分割） ---
+// 題字は縦長（253×624 ≒ 0.405）。カードも同じアスペクト比の縦長とし、
+// 縦書き題字を左右半分ずつに割ったパネルが扉のように開く形にする。
+var CARD_W=1.46, CARD_H=3.6; // 幅/高さ ≒ 0.405（実物画像のアスペクト比）
+function makeMastheadCanvas(){ // 実物画像が読めなかった場合のフォールバック（縦書き題字風）
+  var cv=document.createElement('canvas'); cv.width=506; cv.height=1248;
+  var ctx=cv.getContext('2d');
+  ctx.fillStyle='#fdfdf8'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.strokeStyle='#111'; ctx.lineWidth=10; ctx.strokeRect(14,14,cv.width-28,cv.height-28);
+  ctx.fillStyle='#111'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font='bold 290px "Hiragino Mincho ProN","Yu Mincho",serif';
+  var chars=['長','崎','新','聞'];
+  for(var i=0;i<chars.length;i++) ctx.fillText(chars[i],cv.width/2,190+i*290);
+  return cv;
+}
+function makeHalfTexture(src,side,sw,sh){ // srcの左半分/右半分をテクスチャ化（side:0=左,1=右）
+  var cv=document.createElement('canvas'); cv.width=Math.ceil(sw/2); cv.height=sh;
+  cv.getContext('2d').drawImage(src,side*sw/2,0,sw/2,sh,0,0,cv.width,sh);
+  return new THREE.CanvasTexture(cv);
+}
+var mastheadGroup=new THREE.Group();
+mastheadGroup.position.set(0,1.0,-7); // プレビュー初期視界の正面・やや上
+scene.add(mastheadGroup);
+var mastFullCanvas=makeMastheadCanvas();
+var doorMatL=new THREE.MeshStandardMaterial({map:makeHalfTexture(mastFullCanvas,0,506,1248),side:THREE.DoubleSide,roughness:0.85});
+var doorMatR=new THREE.MeshStandardMaterial({map:makeHalfTexture(mastFullCanvas,1,506,1248),side:THREE.DoubleSide,roughness:0.85});
+// 実物画像が読み込めたら、両パネルのテクスチャを実物へ差し替える（正）
+var mastImg=new Image();
+mastImg.onload=function(){
+  doorMatL.map=makeHalfTexture(mastImg,0,mastImg.width,mastImg.height); doorMatL.needsUpdate=true;
+  doorMatR.map=makeHalfTexture(mastImg,1,mastImg.width,mastImg.height); doorMatR.needsUpdate=true;
+};
+mastImg.onerror=function(){ /* 読めない場合はCanvas題字風のまま継続 */ };
+mastImg.src=MASTHEAD_IMAGE_URL;
+var hingeL=new THREE.Group(); hingeL.position.set(-CARD_W/2,0,0); mastheadGroup.add(hingeL);
+var doorL=new THREE.Mesh(new THREE.PlaneGeometry(CARD_W/2,CARD_H),doorMatL); doorL.position.x=CARD_W/4; hingeL.add(doorL);
+var hingeR=new THREE.Group(); hingeR.position.set(CARD_W/2,0,0); mastheadGroup.add(hingeR);
+var doorR=new THREE.Mesh(new THREE.PlaneGeometry(CARD_W/2,CARD_H),doorMatR); doorR.position.x=-CARD_W/4; hingeR.add(doorR);
+// 扉の奥の暗がり（顔が浮き出て見えるように）
+var mastBack=new THREE.Mesh(new THREE.PlaneGeometry(CARD_W,CARD_H),new THREE.MeshBasicMaterial({color:0x1a0505,side:THREE.DoubleSide}));
+mastBack.position.z=-0.55; mastheadGroup.add(mastBack);
+
+// --- サンタの顔（v01サンタ造形の顔パーツを流用し大きくしたもの） ---
+function makeSantaFace(){
+  var g=new THREE.Group();
+  var head=sph(0.75,mat(0xffd9b3)); g.add(head);
+  var beard=sph(0.58,mat(0xffffff)); beard.position.set(0,-0.38,0.38); beard.scale.set(0.95,1.05,0.7); g.add(beard);
+  var nose=sph(0.13,mat(0xff9d8a,0x662211)); nose.position.set(0,-0.02,0.72); g.add(nose);
+  [-1,1].forEach(function(s){
+    var eye=sph(0.07,mat(0x222222)); eye.position.set(s*0.27,0.18,0.68); g.add(eye);
+    var cheek=sph(0.11,mat(0xffb3a7)); cheek.position.set(s*0.44,-0.14,0.6); cheek.scale.set(1,0.7,0.5); g.add(cheek);
+  });
+  var hat=cyl(0.04,0.78,0.62,mat(0xd62828,0x660000)); hat.position.set(0.08,0.78,0); hat.rotation.z=-0.22; g.add(hat);
+  var hatBand=cyl(0.79,0.79,0.16,mat(0xffffff)); hatBand.position.y=0.52; g.add(hatBand);
+  var pom=sph(0.14,mat(0xffffff)); pom.position.set(0.3,1.06,0); g.add(pom);
+  var body=cyl(0.34,0.5,0.6,mat(0xd62828,0x660000)); body.position.y=-0.95; g.add(body); // 顔の下に少しだけ体
+  return g;
+}
+var santaFace=new THREE.Group(); // GLB差し替え用コンテナ（中身はプリミティブ顔→santa.glbへ差し替え可）
+var santaFacePrim=makeSantaFace(); santaFace.add(santaFacePrim);
+santaFace.visible=false; santaFace.position.set(0,0.05,-0.45); mastheadGroup.add(santaFace);
+
+// --- プレゼントBOX（赤い箱＋金のリボン・発光） ---
+function makePresentBox(){
+  var g=new THREE.Group();
+  var red=mat(0xd62828,0x7a0d18), gold=mat(0xffc94d,0xffaa00);
+  var bodyB=box(0.95,0.8,0.95,red); g.add(bodyB);
+  var lid=box(1.05,0.18,1.05,red); lid.position.y=0.47; g.add(lid);
+  var ribV=box(0.2,0.99,1.06,gold); ribV.position.y=0.05; g.add(ribV); // 縦リボン
+  var ribH=box(1.06,0.99,0.2,gold); ribH.position.y=0.05; g.add(ribH); // 横リボン
+  var bow1=box(0.42,0.1,0.2,gold); bow1.position.set(-0.16,0.62,0); bow1.rotation.z=0.5; g.add(bow1);
+  var bow2=box(0.42,0.1,0.2,gold); bow2.position.set(0.16,0.62,0); bow2.rotation.z=-0.5; g.add(bow2);
+  var glow=new THREE.PointLight(0xffc94d,0.9,6); glow.position.set(0,0.4,0.8); g.add(glow);
+  return g;
+}
+var presentBox=new THREE.Group(); // GLB差し替え用コンテナ（タップ判定・脈動はこのコンテナに対して行う）
+var presentBoxPrim=makePresentBox(); presentBox.add(presentBoxPrim);
+presentBox.visible=false; presentBox.position.set(0,-0.55,-0.1); mastheadGroup.add(presentBox);
+
+// --- 題字演出の状態機械（空ARの45秒ループとは独立に動作） ---
+// idle(扉が閉じて待機) → run 0-1.6s:扉が開く / 0.6-2.0s:顔が出る /
+// 1.6-3.0s:BOXを差し出す / 3.0-9.0s:BOX脈動・タップ待ち / 9.0-10.5s:閉じて待機へ
+var mState='idle', mStart=0, mArmed=true, mCenterSec=0, boxTappable=false, frameDt=0;
+var giftHintEl=document.getElementById('giftHint');
+function mClamp(t){return t<0?0:t>1?1:t;}
+function startMastheadDemo(){
+  if(mState!=='idle')return;
+  mState='run'; mStart=performance.now()/1000; mArmed=false;
+}
+document.getElementById('mastheadBtn').addEventListener('click',startMastheadDemo);
+function applyMasthead(open,faceIn,boxIn,time){
+  // masthead-doors.glb が読み込めた場合、閉じた状態の見た目だけGLBに差し替える。
+  // 開閉アニメーションはヒンジ付きプリミティブ扉が担う（GLB側の開閉は未対応のため）。
+  var useGlbDoors=(typeof doorsGlbLoaded!=='undefined'&&doorsGlbLoaded&&open<0.02);
+  if(typeof doorsGlb!=='undefined'&&doorsGlb)doorsGlb.visible=!!useGlbDoors;
+  hingeL.visible=hingeR.visible=!useGlbDoors;
+  hingeL.rotation.y=-open*1.85; // 左扉は左ヒンジで手前へ開く
+  hingeR.rotation.y= open*1.85; // 右扉は右ヒンジで手前へ開く
+  santaFace.visible=faceIn>0.01;
+  santaFace.position.z=-0.45+faceIn*0.95;
+  santaFace.position.y=0.05+(faceIn>0.9?Math.sin(time*2.2)*0.04:0); // 出たあとは小さく揺れる
+  var fs=0.55+0.45*faceIn; santaFace.scale.setScalar(Math.max(0.01,fs));
+  presentBox.visible=boxIn>0.01;
+  presentBox.position.z=-0.1+boxIn*1.7;
+  presentBox.position.y=-0.55-boxIn*0.05;
+  presentBox.rotation.y=boxIn>0.9?Math.sin(time*1.6)*0.18:0;
+}
+function updateMasthead(time){
+  if(mState==='idle'){
+    applyMasthead(0,0,0,time); giftHintEl.style.display='none'; boxTappable=false;
+    // プレビュー判定: 題字カードが画面中央付近に1秒入っていたら発動。
+    // 一度発動した後は、視線を外してから戻すかボタンで再発動（即時ループ防止）。
+    var dir=new THREE.Vector3(); camera.getWorldDirection(dir);
+    var toCard=mastheadGroup.position.clone().sub(camera.position).normalize();
+    var dot=dir.dot(toCard);
+    if(dot<0.72){ mArmed=true; mCenterSec=0; }
+    else if(dot>0.90&&mArmed){ mCenterSec+=frameDt; if(mCenterSec>1.0) startMastheadDemo(); }
+    else mCenterSec=0;
+    return;
+  }
+  var e=time-mStart;
+  var open=ease(mClamp(e/1.6)), faceIn=ease(mClamp((e-0.6)/1.4)), boxIn=ease(mClamp((e-1.6)/1.4));
+  if(e>=9){ var c=ease(mClamp((e-9)/1.5)); open=1-c; faceIn=1-c; boxIn=1-c; } // 閉じて待機へ
+  if(e>=10.5){ mState='idle'; giftHintEl.style.display='none'; boxTappable=false; applyMasthead(0,0,0,time); return; }
+  applyMasthead(open,faceIn,boxIn,time);
+  var pulse=(e>=3&&e<9)?1+Math.sin(time*4.5)*0.07:1; // BOXがゆっくり脈動してタップを促す
+  if(boxIn>0.01) presentBox.scale.setScalar(Math.max(0.01,boxIn)*pulse);
+  boxTappable=(e>=2.2&&e<9.5);
+  giftHintEl.style.display=(e>=2.6&&e<9)?'block':'none';
+}
+
+// --- プレゼントBOXのタップ判定（Raycaster／ドラッグと区別する） ---
+var raycaster=new THREE.Raycaster(), tapDown=null;
+canvas.addEventListener('pointerdown',function(e){ tapDown={x:e.clientX,y:e.clientY,t:performance.now()}; });
+canvas.addEventListener('pointerup',function(e){
+  if(!tapDown)return;
+  var dx=e.clientX-tapDown.x, dy=e.clientY-tapDown.y, dtMs=performance.now()-tapDown.t; tapDown=null;
+  if(dx*dx+dy*dy>144||dtMs>500||!boxTappable)return; // 動いた/長押しはタップとみなさない
+  var mouse=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
+  raycaster.setFromCamera(mouse,camera);
+  if(raycaster.intersectObject(presentBox,true).length>0){
+    window.open(NAGASAKI_HP_URL,'_blank'); // 長崎新聞HPを新規タブで開く
+  }
+});
+
+// ============================================================
+// ---------- GLBモデル読み込み（正）／プリミティブはフォールバック ----------
+// Blender制作のGLBを ./assets/（サイトルート基準）から読み込む。読み込みに失敗した
+// モデルだけ、既存のプリミティブ造形のまま表示する（体験を止めない）。
+// ファイル名は定数 MODEL_FILES で差し替え可能。
+// ============================================================
+var ASSET_BASE='./assets/'; // v03: サイトルート基準（公開用サイト構成）
+var MODEL_FILES={reindeer:'reindeer.glb',sleigh:'sleigh.glb',santa:'santa.glb',snowflake:'snowflake.glb',presentBox:'present-box.glb',mastheadDoors:'masthead-doors.glb'};
+var modelStatus={}; // key: 'loaded' | 'fallback'
+function fitModel(obj,target){ // バウンディングボックス最大辺を target に合わせ中心を原点へ
+  var b=new THREE.Box3().setFromObject(obj), size=b.getSize(new THREE.Vector3());
+  var s=target/(Math.max(size.x,size.y,size.z)||1); obj.scale.setScalar(s);
+  var c=b.getCenter(new THREE.Vector3()); obj.position.set(-c.x*s,-c.y*s,-c.z*s);
+  var wrap=new THREE.Group(); wrap.add(obj); return wrap;
+}
+function loadModel(key,onLoaded){
+  if(typeof THREE.GLTFLoader==='undefined'){ modelStatus[key]='fallback'; return; }
+  try{
+    new THREE.GLTFLoader().load(ASSET_BASE+MODEL_FILES[key],
+      function(gltf){ modelStatus[key]='loaded'; onLoaded(gltf.scene); },
+      undefined,
+      function(err){ modelStatus[key]='fallback'; if(window.console)console.warn('GLB読み込み失敗→プリミティブで継続: '+key,err); });
+  }catch(e){ modelStatus[key]='fallback'; }
+}
+// 飛行編隊（トナカイ／そり／サンタ）: スロットのプリミティブを隠してGLBへ差し替え
+loadModel('reindeer',function(src){
+  santaGroup.userData.parts.reindeer.forEach(function(slot,i){
+    var m=fitModel(i===0?src:src.clone(true),1.9);
+    m.position.copy(slot.position); santaGroup.add(m); slot.visible=false;
+  });
+});
+loadModel('sleigh',function(src){
+  var slot=santaGroup.userData.parts.sleigh;
+  var m=fitModel(src,2.0); m.position.copy(slot.position); santaGroup.add(m); slot.visible=false;
+});
+loadModel('santa',function(src){
+  var slot=santaGroup.userData.parts.santa;
+  var m=fitModel(src,1.5); m.position.copy(slot.position); santaGroup.add(m); slot.visible=false;
+  var face=fitModel(src.clone(true),1.7); santaFace.add(face); santaFacePrim.visible=false; // 題字から顔を出す側も同じモデルで差し替え
+});
+// プレゼントBOX（題字演出側）: コンテナの中身だけ差し替え、タップ判定・脈動はコンテナ側で従来どおり
+loadModel('presentBox',function(src){
+  var m=fitModel(src,1.05); presentBox.add(m); presentBoxPrim.visible=false;
+});
+// 題字の扉GLB: 閉じた状態の見た目差し替え用（開閉はプリミティブ扉、applyMasthead参照）
+var doorsGlb=null, doorsGlbLoaded=false;
+loadModel('mastheadDoors',function(src){
+  // v03統合: 扉GLBのパネル面マテリアル「MastheadPanel」に実物題字テクスチャを適用する。
+  // UVはGLB側で割り当て済み（DoorLeft前面=画像左半分 u:0-0.5／DoorRight前面=右半分 u:0.5-1.0、
+  // バイナリ解析で実測確認済み）。glTFのUV規格に合わせ flipY=false にする
+  // （Three.jsデフォルトの true だと題字が上下反転する）。
+  // 適用先はGLB側マテリアルのみ。プリミティブ扉（doorMatL/doorMatR）の
+  // 既存テクスチャ表示には触れない。
+  new THREE.TextureLoader().load(MASTHEAD_IMAGE_URL,function(tex){
+    tex.flipY=false; // glTF UV規格（原点=左上）に合わせる
+    src.traverse(function(o){
+      var mats=(o.isMesh&&o.material)?(Array.isArray(o.material)?o.material:[o.material]):[];
+      mats.forEach(function(m){
+        if(m.name==='MastheadPanel'){ m.map=tex; m.needsUpdate=true; }
+      });
+    });
+  },undefined,function(){ /* テクスチャが読めなくても無地パネル（クリーム）のまま体験を継続 */ });
+  doorsGlb=fitModel(src,CARD_H); doorsGlb.visible=false; mastheadGroup.add(doorsGlb); doorsGlbLoaded=true; // 縦長カードの高さに合わせる
+});
+// 雪の結晶GLB: 最初のメッシュを InstancedMesh 化して降らせる。失敗時は Points の雪が正のまま。
+var snowFlakes=null, snowFlakeData=[], snowAmount=1;
+loadModel('snowflake',function(src){
+  var mesh=null; src.traverse(function(o){ if(!mesh&&o.isMesh)mesh=o; });
+  if(!mesh){ modelStatus.snowflake='fallback'; return; }
+  var N=160; snowFlakes=new THREE.InstancedMesh(mesh.geometry,mesh.material,N);
+  snowFlakes.frustumCulled=false; snowFlakes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for(var i=0;i<N;i++)snowFlakeData.push({x:(Math.random()-0.5)*60,y:Math.random()*36-4,z:-Math.random()*45+6,rot:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*1.4,speed:0.6+Math.random()*1.1,size:0.5+Math.random()*0.9,ph:Math.random()*6.28});
+  scene.add(snowFlakes); snow.visible=false; // GLBが正になったらPoints雪は消す
+});
+var snowDummy=new THREE.Object3D();
+function updateSnowflakes(dt,time){
+  var n=Math.floor(snowFlakeData.length*snowAmount); snowFlakes.count=Math.max(0,n);
+  for(var i=0;i<n;i++){
+    var f=snowFlakeData[i];
+    f.y-=f.speed*dt; f.x+=Math.sin(time*0.8+f.ph)*dt*0.35; f.rot+=f.spin*dt;
+    if(f.y<-5){ f.y=34; f.x=(Math.random()-0.5)*60; }
+    snowDummy.position.set(f.x,f.y,f.z); snowDummy.rotation.set(f.rot,f.rot*0.7,f.ph);
+    snowDummy.scale.setScalar(f.size); snowDummy.updateMatrix();
+    snowFlakes.setMatrixAt(i,snowDummy.matrix);
+  }
+  snowFlakes.instanceMatrix.needsUpdate=true;
+}
+
+// ---------- アンダーラインと副題「Merry Christmas」（design-spec.md §3.4） ----------
+var underline=new THREE.Mesh(new THREE.BoxGeometry(26,0.14,0.14),new THREE.MeshBasicMaterial({color:0xffc95e,transparent:true,opacity:0}));
+underline.position.set(0,3.4,-22); scene.add(underline);
+var subtitleTex=(function(){
+  var cv=document.createElement('canvas'); cv.width=1024; cv.height=128;
+  var ctx=cv.getContext('2d'); ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.fillStyle='#ffe9a8'; ctx.font='bold 80px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('M e r r y   C h r i s t m a s',cv.width/2,cv.height/2);
+  return new THREE.CanvasTexture(cv);
+})();
+var subtitle=new THREE.Mesh(new THREE.PlaneGeometry(13,1.6),new THREE.MeshBasicMaterial({map:subtitleTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+subtitle.position.set(0,1.9,-22); scene.add(subtitle);
+
+// ---------- タイムライン（design-spec.md §1 に寄せた52秒＋LOOP_WAIT） ----------
+// INTRO 0-2.5 / SNOW_BUILD 2.5-8 / FIRST_PASS 8-14 / RETURN_PASS 14-20 /
+// ORBIT 20-30 / GATHER 30-36 / UNDERLINE 36-40 / HOLD 40-52 / LOOP_WAIT 52-
+// ※飛行経路は従来の楕円周回を流用し、Phaseの時刻と文案のみ仕様へ寄せている。
+var TIMELINE=52, phaseEl=document.getElementById('phase'), start=null; // startは「ARをはじめる」で設定
+function ease(t){return t<0?t=0:t>1?t=1:t*t*(3-2*t);}
+function easeInOutCubic(t){t=t<0?0:t>1?1:t; return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
+function snowAmountFor(t){ // §4.2: INTRO 15% → SNOW_BUILDで100% → HOLD以降 60%
+  if(t<2.5)return 0.15; if(t<8)return 0.15+0.85*(t-2.5)/5.5; if(t<40)return 1; return 0.6;
+}
+// ---------- BGM（優しいオルゴール調・52秒前後・ループ可） ----------
+// スマホブラウザは自動再生不可のため、「ARをはじめる」タップを起点に再生する。
+// ファイル未納品/読み込み失敗でも体験が止まらないよう全てガードする。
+var BGM_URL='./assets/bgm-christmas.mp3'; // v03: サイトルート基準
+var bgm=new Audio(); bgm.src=BGM_URL; bgm.loop=true; bgm.volume=0.35; bgm.preload='auto'; // 音量は控えめ
+var bgmOk=true;
+bgm.addEventListener('error',function(){
+  bgmOk=false; // 読めなければBGMなしで体験を継続し、ミュートボタンも隠す
+  var b=document.getElementById('muteBtn'); if(b)b.style.display='none';
+});
+function startBgm(){
+  if(!bgmOk)return;
+  try{ var p=bgm.play(); if(p&&p.catch)p.catch(function(){ /* 再生ブロック等は無視して体験を継続 */ }); }catch(e){}
+}
+document.getElementById('muteBtn').addEventListener('click',function(){
+  bgm.muted=!bgm.muted;
+  this.textContent=bgm.muted?'🔇 BGM':'🔊 BGM';
+});
+document.getElementById('startBtn').addEventListener('click',function(){
+  document.getElementById('startOverlay').style.display='none';
+  start=performance.now();
+  startBgm(); // ユーザー操作を起点にBGM再生開始（ループ）
+  document.getElementById('gyro').click(); // ジャイロ許可も開始ボタン操作の中で取得する
+});
+document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); }); // もう一度見る
+document.getElementById('photoBtn').addEventListener('click',function(){
+  var toast=document.getElementById('toast'); toast.style.display='block';
+  setTimeout(function(){toast.style.display='none';},2500);
+});
+function animate(){
+requestAnimationFrame(animate);
+var now=performance.now(), dt=Math.min(0.05,(now-(animate._p||now))/1000); animate._p=now;
+var t=start?((now-start)/1000):0, time=now/1000;
+frameDt=dt; // 題字演出の中央判定用フレーム時間
+snowAmount=snowAmountFor(Math.min(t,TIMELINE));
+
+// 雪の落下（GLB結晶が読み込めていればそちらが正、失敗時はPoints）
+if(snowFlakes){ updateSnowflakes(dt,time); }
+else{
+for(var i=0;i<SNOW_N;i++){
+snowPos[i*3+1]-=snowSpeed[i]*dt; snowPos[i*3]+=Math.sin(time*0.8+i)*dt*0.35;
+if(snowPos[i*3+1]<-5){snowPos[i*3+1]=34; snowPos[i*3]=(Math.random()-0.5)*70;}
+}
+snowGeo.setDrawRange(0,Math.floor(SNOW_N*snowAmount)); // 個数ではなく描画割合で量を遷移（§4.2）
+snowGeo.attributes.position.needsUpdate=true;
+}
+
+// サンタ飛行（楕円軌道・進行方向を向く）FIRST_PASS〜UNDERLINEの間だけ飛行
+var flying=t>=8&&t<40;
+santaGroup.visible=flying;
+if(flying){
+var a=(t-8)*0.32, cx=Math.cos(a)*13, cz=-16+Math.sin(a)*5.5, cy=8+Math.sin(a*2)*1.1;
+var nx=Math.cos(a+0.05)*13, nz=-16+Math.sin(a+0.05)*5.5, ny=8+Math.sin((a+0.05)*2)*1.1;
+santaGroup.position.set(cx,cy,cz);
+santaGroup.lookAt(nx,ny,nz);
+santaGroup.rotateY(-Math.PI/2); // モデル前方(+X)を進行方向へ合わせる
+santaGroup.rotateZ(Math.sin(a*2)*0.08); // 軽いバンク
+if(Math.floor(time*30)!==animate._lastTrail){ animate._lastTrail=Math.floor(time*30); pushTrail(new THREE.Vector3(cx-1.5,cy-0.3,cz));}
+} else { trail.length=0;}
+trailPoints.visible=flying; // 非飛行時は軌跡を隠し、ループ境界で残像を残さない
+
+// 文字形成 GATHER 30-36s（easeInOutCubicで集約・§1/§3.3）→ HOLD/LOOP_WAITは保持してきらめく
+var form=easeInOutCubic((t-30)/4.5), hold=(t>=36);
+textPoints.material.opacity = t<30?0: Math.min(1,form+0.15);
+if(t>=30){
+for(var k=0;k<TEXT_N;k++){
+textPos[k*3] =textStart[k][0]+(targets[k][0]-textStart[k][0])*form;
+textPos[k*3+1]=textStart[k][1]+(targets[k][1]+7-textStart[k][1])*form + (hold?Math.sin(time*2+k)*0.03:0);
+textPos[k*3+2]=textStart[k][2]+(targets[k][2]-textStart[k][2])*form;
+}
+textGeo.attributes.position.needsUpdate=true;
+textPoints.material.size=0.28+ (hold?Math.sin(time*3)*0.05:0);
+}
+
+// UNDERLINE 36-40s: アンダーラインと副題がフェードイン（§3.4）
+var u=mClamp((t-36)/3); underline.material.opacity=u*0.95; subtitle.material.opacity=u*0.85;
+
+updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新
+
+// UI文案は design-spec.md §5.2 の確定文に寄せる（GATHER中は文字への集中を妨げないため無表示）
+phaseEl.textContent = t<2.5?'スマホを空に向けてください': t<4?'そのまま お待ちください…': t<7.5?'まもなく サンタがやってきます':'';
+document.getElementById('holdBtns').style.display = t>=48?'flex':'none'; // HOLD 48s〜「もう一度見る／写真を撮る」
+
+// カメラ（XR8時はXR8が制御するためフォールバック回転を適用しない）
+if(!isXR8){ camera.rotation.order='YXZ'; camera.rotation.y=yaw; camera.rotation.x=pitch;}
+renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',function(){
+camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth,window.innerHeight);
+});
+})();
+</script>
+</body>
+</html>
