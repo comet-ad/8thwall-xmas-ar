@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v08（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v09（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -563,27 +563,46 @@ var NAGASAKI_HP_URL='https://www.nagasaki-np.co.jp/';
 // assets/image-targets/GENERATION-v06.md を参照。
 // v06: v05までの単一ターゲット（白余白パディング版）が実機で認識されなかったため、
 // 余白なし題字から作った2ターゲットを追加し、3件まとめて configure する。
+// v09: v08実機で「題字が画面の約80%を占めるまで近づけないと検出されない」ため、
+// 紙面トップ帯（題字＋日付・号数＋発行所表記＋ロゴ）の第5ターゲットを追加した。
+// 帯は題字単体の約3倍の面積があり、同じ距離でも検出されやすくする狙い。
+// 生成ログは assets/image-targets/GENERATION-v09.md を参照。
 // imagePath はページURL基準で解決される（公式APIリファレンス）ため、
 // configure 時には絶対URLへ書き換えて解決基準の曖昧さを排除する。
 var MASTHEAD_IMAGE_URL='./assets/nagasaki-shimbun-masthead.jpg'; // 253×624・縦長（ユーザー提供）／v03: サイトルート基準
 var MASTHEAD_TARGET_NAME='nagasaki-shimbun-masthead'; // 既存ターゲット（パディング版）
 var MASTHEAD_TARGET_JSON_URL='./image-targets/nagasaki-shimbun-masthead.json';
 var MASTHEAD_TARGETS=[ // 登録する全ターゲット（name は各JSONの name と一致）
-  {name:'nagasaki-shimbun-masthead',      url:'./image-targets/nagasaki-shimbun-masthead.json',      hFrac:1},
-  {name:'nagasaki-shimbun-masthead-core', url:'./image-targets/nagasaki-shimbun-masthead-core.json', hFrac:1872/1012},
-  {name:'nagasaki-shimbun-masthead-full', url:'./image-targets/nagasaki-shimbun-masthead-full.json', hFrac:1},
+  {name:'nagasaki-shimbun-masthead',      url:'./image-targets/nagasaki-shimbun-masthead.json',      hFrac:1, aspect:0.75},
+  {name:'nagasaki-shimbun-masthead-core', url:'./image-targets/nagasaki-shimbun-masthead-core.json', hFrac:1872/1012, aspect:0.75},
+  {name:'nagasaki-shimbun-masthead-full', url:'./image-targets/nagasaki-shimbun-masthead-full.json', hFrac:1, aspect:0.4054},
   // v08（追加修正・実写ターゲット）: ユーザーが夜空に実物の長崎新聞をかざした実写写真から
   // 生成した第4ターゲット。実物の印刷の質感・淡い青地・白い縁取りのまま台形補正してある。
   // 幾何は full と同一（パネル全体・hFrac:1）。生成ログは assets/image-targets/GENERATION-v08-real.md。
-  {name:'nagasaki-shimbun-masthead-real', url:'./image-targets/nagasaki-shimbun-masthead-real.json', hFrac:1}
+  {name:'nagasaki-shimbun-masthead-real', url:'./image-targets/nagasaki-shimbun-masthead-real.json', hFrac:1, aspect:0.4054},
+  // v09（紙面トップ帯ターゲット）: 題字単体では面積・特徴が足りず、画面の約80%まで
+  // 近づけないと検出されなかったため、紙面の固定ブロック一帯（題字＋日付・号数＋
+  // 発行所表記＋ロゴ）を第5ターゲット化した。帯の中での題字パネルの位置を
+  // offX/offY（帯の幅・高さに対する中心のずれ。画像座標で右＋／下＋）として持ち、
+  // 帯で検出された場合は扉・サンタを帯の中の題字位置に合わせて出現させる。
+  // 数値は切り出し幾何からの実測（GENERATION-v09.md）。hFrac は帯の高さに対する
+  // パネル高さの比（1054/1872）。
+  {name:'nagasaki-shimbun-masthead-band', url:'./image-targets/nagasaki-shimbun-masthead-band.json', hFrac:0.5633, aspect:0.4348, offX:0.0474, offY:-0.1917}
 ];
 // hFrac = そのターゲット平面の高さに対する題字本体の高さの比。
 // core は題字中央部（縦1012/1872）だけが平面なので、全体を覆うには 1872/1012 倍が必要。
 // （core のクロップは縦中央のため、中心位置のずれは無い）
+// aspect = ターゲット平面の幅/高さ。scaledWidth が取れない環境で平面幅を推定するのに使う。
+// offX/offY = 平面中心から題字中心へのずれ（幅・高さに対する割合）。題字が平面中心に
+// あるターゲットでは未指定（0として扱う）。
 var MASTHEAD_TARGET_NAMES=MASTHEAD_TARGETS.map(function(t){ return t.name; });
 function mastheadHFrac(name){
   for(var i=0;i<MASTHEAD_TARGETS.length;i++)if(MASTHEAD_TARGETS[i].name===name)return MASTHEAD_TARGETS[i].hFrac;
   return 1;
+}
+function mastheadTargetOf(name){ // v09: ターゲット定義そのもの（アンカー計算用）
+  for(var i=0;i<MASTHEAD_TARGETS.length;i++)if(MASTHEAD_TARGETS[i].name===name)return MASTHEAD_TARGETS[i];
+  return null;
 }
 // ターゲットデータを先読みし、エンジン準備ができ次第 configure する。
 // （エンジンより後に届いた場合は、この fetch 完了時点で設定する）
@@ -609,12 +628,25 @@ function applyMastheadPose(d){
   else planeH=(typeof d.scale==='number'&&d.scale>0)?d.scale:1;
   mastheadPose.scale.setScalar(1);
   mastBaseScale=planeH*mastheadHFrac(d.name)/CARD_H; // 実寸スケールは基準値として保持し、実際の拡大は updateMasthead の提示スケールで行う（v07・修正4）
+  // v09: 帯ターゲットのように題字が平面中心に無い場合は、扉・サンタの出現位置を
+  // 平面の中の題字位置へずらす（mastheadGroup の位置オフセット）。平面幅は
+  // scaledWidth×scale が取れればそれを使い、無ければ平面の高さ×aspect で推定する。
+  // offY は画像の下方向を＋として定義してあるため、ポーズ空間の +Y（上方向）へは
+  // 符号を反転して渡す。
+  var tgt=mastheadTargetOf(d.name);
+  var planeW;
+  if(typeof d.scaledWidth==='number'&&typeof d.scale==='number'&&d.scale>0) planeW=d.scaledWidth*d.scale;
+  else planeW=planeH*((tgt&&tgt.aspect)?tgt.aspect:1);
+  var offX=(tgt&&typeof tgt.offX==='number')?tgt.offX:0;
+  var offY=(tgt&&typeof tgt.offY==='number')?tgt.offY:0;
+  mastheadGroup.position.set(offX*planeW,-offY*planeH,0);
   mastheadTracked=true;
 }
 function clearMastheadPose(){
   if(!mastheadTracked)return;
   mastheadTracked=false;
   mastheadPose.position.set(0,1.0,-7); mastheadPose.quaternion.identity(); mastheadPose.scale.setScalar(1);
+  mastheadGroup.position.set(0,0,0); // v09: 帯ターゲットのアンカーオフセットを残さない
   mastBaseScale=1;
 }
 function onMastheadTargetFound(detail){ // 題字を検出したらポーズへ追随させて演出開始
@@ -632,6 +664,7 @@ function onMastheadTargetLost(detail){ // 題字を見失った時の処理
   if(mState==='run')return;
   if(mastheadDemoOverride)return; // ボタン発動のデモ表示は見失いで消さない
   mastheadPose.position.set(0,1.0,-7); mastheadPose.quaternion.identity(); mastheadPose.scale.setScalar(1);
+  mastheadGroup.position.set(0,0,0); // v09: 帯ターゲットのアンカーオフセットを残さない
   mastBaseScale=1;
 }
 // リスナーモジュールは registerXR8Modules（エンジン準備完了後）から登録する。
@@ -841,6 +874,7 @@ function startMastheadDemo(fromButton){
   if(fromButton===true&&xrRunning&&!mastheadTracked){
     mastheadDemoOverride=true;
     mastheadPose.position.set(0,1.0,-7); mastheadPose.quaternion.identity(); mastheadPose.scale.setScalar(1);
+    mastheadGroup.position.set(0,0,0); // v09: デモ配置では帯ターゲットのアンカーオフセットを使わない
     mastBaseScale=1; mastGroupScaleCur=1;
   }
   mState='run'; mStart=performance.now()/1000; mArmed=false;
