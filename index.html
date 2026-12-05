@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v03（公開用・統合版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v04（公開用・レビュー修正版）</title>
 <style>
 html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font-family:sans-serif}
 #c{position:fixed;inset:0;display:block}
@@ -37,21 +37,23 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 ============================================================ -->
 <script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
 <!-- ============================================================
-【8thWall Image Target 差し替え箇所（長崎新聞題字）】
-self-hosting方式では題字ターゲットはコンソール登録ではなく、
-題字画像から生成したターゲットデータをプロジェクト側で用意する。
+【8thWall Image Target（長崎新聞題字）― v04で生成・同梱済み】
 1) ターゲット画像は実物ファイルを正とする:
    assets/nagasaki-shimbun-masthead.jpg（253×624、縦長。
    青い波模様の地に黒の縦書き「長崎新聞」／ユーザー提供済み）。
-   この画像から生成したターゲットデータ（JSON等）を assets/ へ置く。
-2) 下部スクリプト「長崎新聞題字」セクションの差し替え箇所で
-   XR8.XrController.configure({imageTargetData: [...]}) にそのデータを渡し、
-   MASTHEAD_TARGET_NAME（'nagasaki-shimbun-masthead'＝画像のベース名）と名前を一致させる。
-   プレビューの題字カードのテクスチャにも同じ実物画像を使う。
-3) 検出/ロスト時は onMastheadTargetFound / onMastheadTargetLost が
-   呼ばれる想定で、実機接続部は同セクション内に分離してある。
-   プレビュー（フォールバック）では題字カードが画面中央付近に
-   入った判定、または「題字デモ開始」ボタンで同じ演出が発動する。
+2) ターゲットデータは公式CLI（npx @8thwall/image-target-cli）で生成し、
+   image-targets/ フォルダへ同梱した（nagasaki-shimbun-masthead.json と
+   luminance画像。JSON の imagePath は "image-targets/..." で配置と一致）。
+   ※CLIのクロップは 3:4 固定のため、題字全体が入るよう左右に白余白を
+     足した 1404×1872 の画像から生成した。題字本体はターゲット平面の
+     中央 54.06% 幅に位置する（ポーズ追随時の寸法換算に使用）。
+   ※元画像が 253×624 と小さいため、生成には3倍拡大版を使用した。
+3) 下部スクリプトが JSON を fetch で読み、エンジン準備完了後に
+   XR8.XrController.configure({imageTargetData: [...]}) へ渡す。
+   検出時は reality.imagefound / imageupdated のポーズ（position /
+   rotation(quaternion) / scale）へ mastheadPose を追随させる。
+   プレビューでは題字カードが画面中央付近に入った判定、または
+   「題字デモ開始」ボタンで同じ演出が発動する。
 ============================================================ -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -93,29 +95,80 @@ camera.position.set(0,0,6);
 
 // ---------- 8thWall 現行方式（self-hosting／App Key不要） ----------
 // エンジンは head の <script async data-preload-chunks="slam"> で読み込む。
-// ロード完了は 'xrloaded' イベントで通知されるため、即時参照ではなく
-// イベント＋既存チェックの両対応にする。失敗時はプレビューが継続する。
-var isXR8=false;
-function initXR8(){
+// ロード完了は 'xrloaded' イベントで通知される。
+//
+// 【H1 実機統合の方式（公式 Overview / XR8.Threejs API に準拠）】
+// XR8.Threejs.configure() は {renderCameraTexture, layerScenes} 専用で、
+// 自前の scene/camera/renderer を渡す API は存在しない。Threejs パイプ
+// ラインモジュールが XR 専用の scene/camera/renderer を生成するので、
+// カスタムモジュールの onStart で XR8.Threejs.xrScene() を取得し、
+// 自前シーンの全オブジェクトを XR シーンへ移して描画をパイプライン側へ
+// 一本化する（自前 renderer.render は XR 実行中は止める）。
+// XR8.run() はカメラ許可フローを開始ボタンに合わせ、タップ後に呼ぶ。
+var isXR8=false;            // エンジン読込完了（モジュール登録済み）
+var xrRunning=false;        // XR8.run 実行済み（パイプラインが描画中）
+var xrSceneObj=null;        // XR8.Threejs.xrScene() の {scene,camera,renderer}
+var xrStartRequested=false; // エンジン到着前に開始ボタンが押された場合の予約
+var experienceStarted=false; // 「ARをはじめる」押下済み
+var expStartTime=0;
+var skyLocked=false, skyLockTimer=0; // 空ロック（§5.4）
+var mastheadTargetData=null; // Image Targetデータ（fetchで先読み）
+
+function addToWorld(obj){ // XR移行後は XR シーンへ、移行前は自前シーンへ追加
+  if(xrSceneObj&&xrSceneObj.scene)xrSceneObj.scene.add(obj); else scene.add(obj);
+}
+function applyMastheadTargetConfig(){
+  if(!isXR8||!mastheadTargetData)return;
+  try{ window.XR8.XrController.configure({imageTargetData:[mastheadTargetData]}); }catch(e){ /* 失敗してもプレビュー継続 */ }
+}
+function appScenePipelineModule(){
+  return {
+    name:'xmas-app-scene',
+    onStart:function(){
+      try{
+        var xs=window.XR8.Threejs.xrScene(); xrSceneObj=xs;
+        // 自前シーンの全オブジェクト（ライト・月・星・雪・編隊・文字・題字）を XR シーンへ移す
+        var kids=scene.children.slice();
+        for(var i=0;i<kids.length;i++) xs.scene.add(kids[i]);
+        if(scene.fog) xs.scene.fog=scene.fog;
+        // プレビューと同じ初期カメラ位置 (0,0,6) を SLAM の原点として知らせる
+        xs.camera.position.set(0,0,6);
+        if(window.XR8.XrController&&window.XR8.XrController.updateCameraProjectionMatrix){
+          window.XR8.XrController.updateCameraProjectionMatrix({origin:xs.camera.position, facing:xs.camera.quaternion});
+        }
+      }catch(e){ /* 移行に失敗してもプレビュー側の描画は継続 */ }
+    }
+  };
+}
+function registerXR8Modules(){
   if(isXR8||typeof window.XR8==='undefined')return;
   try{
-    var XR8=window.XR8;
-    if(XR8.addCameraPipelineModules){
-      var mods=[];
-      if(XR8.GlTextureRenderer&&XR8.GlTextureRenderer.pipelineModule)mods.push(XR8.GlTextureRenderer.pipelineModule());
-      if(XR8.Threejs&&XR8.Threejs.pipelineModule)mods.push(XR8.Threejs.pipelineModule());
-      if(XR8.XrController&&XR8.XrController.pipelineModule)mods.push(XR8.XrController.pipelineModule()); // SLAM(6DoF)
-      if(XR8.LayersController&&XR8.LayersController.pipelineModule)mods.push(XR8.LayersController.pipelineModule()); // Sky Segmentation（任意の上乗せ）
-      if(mods.length)XR8.addCameraPipelineModules(mods);
-    }
-    if(XR8.Threejs&&XR8.Threejs.configure)XR8.Threejs.configure({});
-    // 実機統合時の接続点: XR8.Threejs の scene/camera に本シーンを寄せる。
-    XR8.run({canvas:canvas});
+    var XR8=window.XR8, mods=[];
+    if(XR8.GlTextureRenderer&&XR8.GlTextureRenderer.pipelineModule)mods.push(XR8.GlTextureRenderer.pipelineModule()); // カメラ映像
+    if(XR8.Threejs&&XR8.Threejs.pipelineModule)mods.push(XR8.Threejs.pipelineModule()); // XR用 three.js シーン生成
+    if(XR8.XrController&&XR8.XrController.pipelineModule)mods.push(XR8.XrController.pipelineModule()); // SLAM(6DoF) + Image Targets
+    if(XR8.LayersController&&XR8.LayersController.pipelineModule)mods.push(XR8.LayersController.pipelineModule()); // Sky Segmentation（任意の上乗せ）
+    mods.push(mastheadListenerModule()); // 題字の検出リスナー＋ポーズ追随（H2: 登録はエンジン準備完了後に行う）
+    mods.push(appScenePipelineModule()); // 本シーンを XR シーンへ接続（H1）
+    if(mods.length)XR8.addCameraPipelineModules(mods);
+    if(XR8.Threejs&&XR8.Threejs.configure)XR8.Threejs.configure({renderCameraTexture:false}); // カメラ映像は GlTextureRenderer が直接描く
     isXR8=true;
+    applyMastheadTargetConfig(); // 先読み済みのターゲットデータを設定（未着なら fetch 完了時に設定）
+    if(xrStartRequested)startXR8Run();
   }catch(e){ isXR8=false; /* エンジンが使えなくてもプレビューは継続 */ }
 }
-if(typeof window.XR8!=='undefined')initXR8();
-else window.addEventListener('xrloaded',initXR8);
+function startXR8Run(){
+  if(xrRunning)return;
+  if(!isXR8){ xrStartRequested=true; return; } // エンジン到着後に registerXR8Modules から呼ばれる
+  try{
+    var cfg={canvas:canvas};
+    if(window.XR8.XrConfig&&window.XR8.XrConfig.device)cfg.allowedDevices=window.XR8.XrConfig.device().ANY;
+    window.XR8.run(cfg);
+    xrRunning=true;
+  }catch(e){ /* 起動に失敗してもプレビューは継続 */ }
+}
+if(typeof window.XR8!=='undefined')registerXR8Modules();
+else window.addEventListener('xrloaded',registerXR8Modules);
 
 // ライト（発光マテリアル中心だが陰影用に最低限）
 scene.add(new THREE.AmbientLight(0x8899ff,0.8));
@@ -213,14 +266,26 @@ trailGeo.attributes.position.needsUpdate=true; trailGeo.attributes.color.needsUp
 
 // ---------- 「メリークリスマス」文字粒子（Canvasで描いてサンプリング） ----------
 function sampleText(){
-var cv=document.createElement('canvas'); cv.width=1400; cv.height=260;
+// 【H3】縦持ちスマホ（9:19.5、水平FOV≒34.6°）でも全8文字が一読できる幅へ。
+// 固定の割り算ではなく、サンプリングした実測幅を TEXT_W へ動的に正規化する
+// （フォント差異に依存せず、実幅は常に TEXT_W になる）。
+// 検証（PIL＋Noto Sans CJK Bold 210px で同条件を実測）:
+//   画素幅 1630px / 高さ 180px / 点数 3,096。
+//   距離28（カメラz=6・文字面z=-22）での可視幅は 9:19.5 で 17.43、
+//   9:16 で 21.25。TEXT_W=15.2 は可視幅の 87% / 72% に収まる。
+var TEXT_W=15.2;
+var cv=document.createElement('canvas'); cv.width=1800; cv.height=300;
 var ctx=cv.getContext('2d'); ctx.fillStyle='#000'; ctx.fillRect(0,0,cv.width,cv.height);
-ctx.fillStyle='#fff'; ctx.font='bold 168px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+ctx.fillStyle='#fff'; ctx.font='bold 210px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
 ctx.fillText('メリークリスマス',cv.width/2,cv.height/2);
-var data=ctx.getImageData(0,0,cv.width,cv.height).data, pts=[];
+var data=ctx.getImageData(0,0,cv.width,cv.height).data, raw=[];
 for(var y=0;y<cv.height;y+=5)for(var x=0;x<cv.width;x+=5){
-if(data[(y*cv.width+x)*4]>128) pts.push([(x-cv.width/2)/42,(cv.height/2-y)/42,-22]); // 空の奥に配置
+if(data[(y*cv.width+x)*4]>128) raw.push([x,y]);
 }
+var minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9,i2;
+for(i2=0;i2<raw.length;i2++){ if(raw[i2][0]<minX)minX=raw[i2][0]; if(raw[i2][0]>maxX)maxX=raw[i2][0]; if(raw[i2][1]<minY)minY=raw[i2][1]; if(raw[i2][1]>maxY)maxY=raw[i2][1]; }
+var sc=TEXT_W/Math.max(1,(maxX-minX)), cx=(minX+maxX)/2, cy=(minY+maxY)/2, pts=[];
+for(i2=0;i2<raw.length;i2++) pts.push([(raw[i2][0]-cx)*sc,(cy-raw[i2][1])*sc,-22]); // 空の奥に配置
 return pts;
 }
 var targets=sampleText(), TEXT_N=targets.length;
@@ -231,7 +296,7 @@ textStart.push([Math.cos(a)*r,7+Math.sin(a)*5,-22+Math.random()*6]);
 textPos[j*3]=textStart[j][0]; textPos[j*3+1]=textStart[j][1]; textPos[j*3+2]=textStart[j][2];
 }
 var textGeo=new THREE.BufferGeometry(); textGeo.setAttribute('position',new THREE.BufferAttribute(textPos,3));
-var textPoints=new THREE.Points(textGeo,new THREE.PointsMaterial({color:0xffd76a,size:0.30,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+var textPoints=new THREE.Points(textGeo,new THREE.PointsMaterial({color:0xffd76a,size:0.40,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
 textPoints.frustumCulled=false; scene.add(textPoints);
 
 // ---------- フォールバック見回し（マウス/タッチ/ジャイロ） ----------
@@ -260,30 +325,69 @@ this.style.display='none';
 // ============================================================
 var NAGASAKI_HP_URL='https://www.nagasaki-np.co.jp/';
 
-// --- 8thWall実機側（Image Target）差し替え箇所 ---
-// self-hosting方式: ターゲット画像は実物ファイルを正とする。
+// --- 8thWall実機側（Image Target）接続部（v04・H2対応） ---
+// ターゲットデータは公式CLIで生成済み（image-targets/ に同梱）。
+// JSON の imagePath は配置と一致させてある。
 var MASTHEAD_IMAGE_URL='./assets/nagasaki-shimbun-masthead.jpg'; // 253×624・縦長（ユーザー提供）／v03: サイトルート基準
-var MASTHEAD_TARGET_NAME='nagasaki-shimbun-masthead'; // 画像ファイルのベース名と一致
-// 実機接続時は、この画像から生成したターゲットデータを assets/ に置き、
-//   XR8.XrController.configure({imageTargetData: [ /* 読み込んだターゲットデータ */ ]})
-// の形でエンジンへ渡すこと（ターゲットデータ自体は別途生成が必要）。
-function onMastheadTargetFound(detail){ // 題字を検出したら演出開始
-  // 実機ではここで mastheadGroup を検出ターゲットの姿勢へ追随させる。
+var MASTHEAD_TARGET_NAME='nagasaki-shimbun-masthead'; // ターゲットデータの name と一致
+var MASTHEAD_TARGET_JSON_URL='./image-targets/nagasaki-shimbun-masthead.json';
+// ターゲットデータを先読みし、エンジン準備ができ次第 configure する。
+// （エンジンより後に届いた場合は、この fetch 完了時点で設定する）
+if(window.fetch){
+  fetch(MASTHEAD_TARGET_JSON_URL).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+    if(j){ mastheadTargetData=j; applyMastheadTargetConfig(); }
+  }).catch(function(){ /* 未配置でもプレビューは継続し、実機の題字認識だけ無効になる */ });
+}
+// 検出ポーズの適用: ターゲット平面の大辺（縦=1×scale）に mastheadGroup を合わせる。
+// mastheadGroup は CARD_H=3.6 を基準に作ってあるため、内側スケールは 1/CARD_H。
+// 題字本体はターゲット幅の中央 54.06% にあり、扉の幅比 (CARD_W/CARD_H=0.406) と一致する。
+var mastheadTracked=false;
+function applyMastheadPose(d){
+  if(!d||!d.position)return;
+  mastheadPose.position.set(d.position.x,d.position.y,d.position.z);
+  if(d.rotation)mastheadPose.quaternion.set(d.rotation.x,d.rotation.y,d.rotation.z,(typeof d.rotation.w==='number'?d.rotation.w:1));
+  var s=(typeof d.scale==='number'&&d.scale>0)?d.scale:1;
+  mastheadPose.scale.setScalar(s);
+  mastheadGroup.scale.setScalar(1/CARD_H);
+  mastheadTracked=true;
+}
+function clearMastheadPose(){
+  if(!mastheadTracked)return;
+  mastheadTracked=false;
+  mastheadPose.position.set(0,1.0,-7); mastheadPose.quaternion.identity(); mastheadPose.scale.setScalar(1);
+  mastheadGroup.scale.setScalar(1);
+}
+function onMastheadTargetFound(detail){ // 題字を検出したらポーズへ追随させて演出開始
+  applyMastheadPose(detail);
   startMastheadDemo();
 }
-function onMastheadTargetLost(detail){ // 題字を見失ったら待機状態へ戻す
-  if(mState!=='idle'){ mState='idle'; giftHintEl.style.display='none'; boxTappable=false; }
+function onMastheadTargetUpdated(detail){ // 追随を継続（ポーズの補正）
+  applyMastheadPose(detail);
 }
-if(isXR8 && window.XR8 && window.XR8.addCameraPipelineModule){
-  try{
-    window.XR8.addCameraPipelineModule({
-      name:'nagasaki-masthead-listener',
-      listeners:[
-        {event:'reality.imagefound', process:function(e){ if(!e||e.name===MASTHEAD_TARGET_NAME||!e.name) onMastheadTargetFound(e); }},
-        {event:'reality.imagelost',  process:function(e){ if(!e||e.name===MASTHEAD_TARGET_NAME||!e.name) onMastheadTargetLost(e); }}
-      ]
-    });
-  }catch(e){ /* 実機接続はプロジェクト側設定に依存するため失敗してもプレビューは継続 */ }
+function onMastheadTargetLost(detail){ // 題字を見失ったら待機状態へ戻し、ポーズもプレビュー配置へ
+  if(mState!=='idle'){ mState='idle'; giftHintEl.style.display='none'; boxTappable=false; }
+  clearMastheadPose();
+}
+// リスナーモジュールは registerXR8Modules（エンジン準備完了後）から登録する。
+// ※旧実装はスクリプト評価時点の isXR8 で判定していたため、async 読込の
+//   エンジンでは永久に未登録になっていた（H2の欠陥）。必ずこの経路で登録すること。
+function mastheadListenerModule(){
+  function pick(e){ return (e&&e.detail)?e.detail:e; }
+  function match(d){ return d&&(!d.name||d.name===MASTHEAD_TARGET_NAME); }
+  return {
+    name:'nagasaki-masthead-listener',
+    listeners:[
+      {event:'reality.imagefound',   process:function(e){ var d=pick(e); if(match(d)) onMastheadTargetFound(d); }},
+      {event:'reality.imageupdated', process:function(e){ var d=pick(e); if(match(d)) onMastheadTargetUpdated(d); }},
+      {event:'reality.imagelost',    process:function(e){ var d=pick(e); if(match(d)) onMastheadTargetLost(d); }}
+    ],
+    onUpdate:function(u){ // フォールバック: イベントが取れない環境では detectedImages から直接ポーズを読む
+      try{
+        var di=u&&u.processCpuResult&&u.processCpuResult.reality&&u.processCpuResult.reality.detectedImages;
+        if(di)for(var i=0;i<di.length;i++){ if(di[i].name===MASTHEAD_TARGET_NAME){ applyMastheadPose(di[i]); break; } }
+      }catch(e){}
+    }
+  };
 }
 
 // --- 題字カード（実物画像テクスチャを左右2枚のパネルへ分割） ---
@@ -307,8 +411,9 @@ function makeHalfTexture(src,side,sw,sh){ // srcの左半分/右半分をテク�
   return new THREE.CanvasTexture(cv);
 }
 var mastheadGroup=new THREE.Group();
-mastheadGroup.position.set(0,1.0,-7); // プレビュー初期視界の正面・やや上
-scene.add(mastheadGroup);
+var mastheadPose=new THREE.Group(); // 実機では題字の検出ポーズを受ける親（H2）。プレビューでは固定配置
+mastheadPose.position.set(0,1.0,-7); // プレビュー初期視界の正面・やや上
+mastheadPose.add(mastheadGroup); scene.add(mastheadPose);
 var mastFullCanvas=makeMastheadCanvas();
 var doorMatL=new THREE.MeshStandardMaterial({map:makeHalfTexture(mastFullCanvas,0,506,1248),side:THREE.DoubleSide,roughness:0.85});
 var doorMatR=new THREE.MeshStandardMaterial({map:makeHalfTexture(mastFullCanvas,1,506,1248),side:THREE.DoubleSide,roughness:0.85});
@@ -368,11 +473,11 @@ presentBox.visible=false; presentBox.position.set(0,-0.55,-0.1); mastheadGroup.a
 // --- 題字演出の状態機械（空ARの45秒ループとは独立に動作） ---
 // idle(扉が閉じて待機) → run 0-1.6s:扉が開く / 0.6-2.0s:顔が出る /
 // 1.6-3.0s:BOXを差し出す / 3.0-9.0s:BOX脈動・タップ待ち / 9.0-10.5s:閉じて待機へ
-var mState='idle', mStart=0, mArmed=true, mCenterSec=0, boxTappable=false, frameDt=0;
+var mState='idle', mStart=0, mArmed=true, mCenterSec=0, boxTappable=false, frameDt=0, mEndTime=0;
 var giftHintEl=document.getElementById('giftHint');
 function mClamp(t){return t<0?0:t>1?1:t;}
 function startMastheadDemo(){
-  if(mState!=='idle')return;
+  if(mState!=='idle'||!experienceStarted)return; // M2: 開始画面の裏では発動しない
   mState='run'; mStart=performance.now()/1000; mArmed=false;
 }
 document.getElementById('mastheadBtn').addEventListener('click',startMastheadDemo);
@@ -398,10 +503,11 @@ function updateMasthead(time){
     applyMasthead(0,0,0,time); giftHintEl.style.display='none'; boxTappable=false;
     // プレビュー判定: 題字カードが画面中央付近に1秒入っていたら発動。
     // 一度発動した後は、視線を外してから戻すかボタンで再発動（即時ループ防止）。
+    if(!experienceStarted||xrRunning){ mCenterSec=0; return; } // M2: 開始後のみ／XR時は画像認識側が担当
     var dir=new THREE.Vector3(); camera.getWorldDirection(dir);
-    var toCard=mastheadGroup.position.clone().sub(camera.position).normalize();
+    var toCard=mastheadPose.position.clone().sub(camera.position).normalize();
     var dot=dir.dot(toCard);
-    if(dot<0.72){ mArmed=true; mCenterSec=0; }
+    if(dot<0.72||(mEndTime&&time-mEndTime>3)){ mArmed=true; mCenterSec=0; } // 視線を外すか、終了後3秒で再武装
     else if(dot>0.90&&mArmed){ mCenterSec+=frameDt; if(mCenterSec>1.0) startMastheadDemo(); }
     else mCenterSec=0;
     return;
@@ -409,7 +515,7 @@ function updateMasthead(time){
   var e=time-mStart;
   var open=ease(mClamp(e/1.6)), faceIn=ease(mClamp((e-0.6)/1.4)), boxIn=ease(mClamp((e-1.6)/1.4));
   if(e>=9){ var c=ease(mClamp((e-9)/1.5)); open=1-c; faceIn=1-c; boxIn=1-c; } // 閉じて待機へ
-  if(e>=10.5){ mState='idle'; giftHintEl.style.display='none'; boxTappable=false; applyMasthead(0,0,0,time); return; }
+  if(e>=10.5){ mState='idle'; mEndTime=time; giftHintEl.style.display='none'; boxTappable=false; applyMasthead(0,0,0,time); return; }
   applyMasthead(open,faceIn,boxIn,time);
   var pulse=(e>=3&&e<9)?1+Math.sin(time*4.5)*0.07:1; // BOXがゆっくり脈動してタップを促す
   if(boxIn>0.01) presentBox.scale.setScalar(Math.max(0.01,boxIn)*pulse);
@@ -425,7 +531,7 @@ canvas.addEventListener('pointerup',function(e){
   var dx=e.clientX-tapDown.x, dy=e.clientY-tapDown.y, dtMs=performance.now()-tapDown.t; tapDown=null;
   if(dx*dx+dy*dy>144||dtMs>500||!boxTappable)return; // 動いた/長押しはタップとみなさない
   var mouse=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
-  raycaster.setFromCamera(mouse,camera);
+  raycaster.setFromCamera(mouse,(xrRunning&&xrSceneObj)?xrSceneObj.camera:camera);
   if(raycaster.intersectObject(presentBox,true).length>0){
     window.open(NAGASAKI_HP_URL,'_blank'); // 長崎新聞HPを新規タブで開く
   }
@@ -486,13 +592,17 @@ loadModel('mastheadDoors',function(src){
   // 既存テクスチャ表示には触れない。
   new THREE.TextureLoader().load(MASTHEAD_IMAGE_URL,function(tex){
     tex.flipY=false; // glTF UV規格（原点=左上）に合わせる
+    var panelFound=false;
     src.traverse(function(o){
       var mats=(o.isMesh&&o.material)?(Array.isArray(o.material)?o.material:[o.material]):[];
       mats.forEach(function(m){
-        if(m.name==='MastheadPanel'){ m.map=tex; m.needsUpdate=true; }
+        if(m.name==='MastheadPanel'){ m.map=tex; m.needsUpdate=true; panelFound=true; }
       });
     });
-  },undefined,function(){ /* テクスチャが読めなくても無地パネル（クリーム）のまま体験を継続 */ });
+    // M6: パネル面へ題字を貼れなかった場合は、閉状態で題字が見えなくなるため
+    // GLB差し替え自体を無効化し、テクスチャ付きプリミティブ扉を正とする。
+    if(!panelFound)doorsGlbLoaded=false;
+  },undefined,function(){ doorsGlbLoaded=false; /* テクスチャが読めない場合もプリミティブ扉（題字付き）を正とする */ });
   doorsGlb=fitModel(src,CARD_H); doorsGlb.visible=false; mastheadGroup.add(doorsGlb); doorsGlbLoaded=true; // 縦長カードの高さに合わせる
 });
 // 雪の結晶GLB: 最初のメッシュを InstancedMesh 化して降らせる。失敗時は Points の雪が正のまま。
@@ -500,10 +610,10 @@ var snowFlakes=null, snowFlakeData=[], snowAmount=1;
 loadModel('snowflake',function(src){
   var mesh=null; src.traverse(function(o){ if(!mesh&&o.isMesh)mesh=o; });
   if(!mesh){ modelStatus.snowflake='fallback'; return; }
-  var N=160; snowFlakes=new THREE.InstancedMesh(mesh.geometry,mesh.material,N);
+  var N=40; snowFlakes=new THREE.InstancedMesh(mesh.geometry,mesh.material,N); // M4: 見せ雪は少量（主役はPoints雪）
   snowFlakes.frustumCulled=false; snowFlakes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  for(var i=0;i<N;i++)snowFlakeData.push({x:(Math.random()-0.5)*60,y:Math.random()*36-4,z:-Math.random()*45+6,rot:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*1.4,speed:0.6+Math.random()*1.1,size:0.5+Math.random()*0.9,ph:Math.random()*6.28});
-  scene.add(snowFlakes); snow.visible=false; // GLBが正になったらPoints雪は消す
+  for(var i=0;i<N;i++)snowFlakeData.push({x:(Math.random()-0.5)*60,y:Math.random()*36-4,z:-Math.random()*45+6,rot:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*1.4,speed:0.6+Math.random()*1.1,size:0.30+Math.random()*0.55,ph:Math.random()*6.28});
+  addToWorld(snowFlakes); // M4: Points雪は消さず常時併用する（結晶は近景の見せ雪レイヤー）
 });
 var snowDummy=new THREE.Object3D();
 function updateSnowflakes(dt,time){
@@ -520,8 +630,8 @@ function updateSnowflakes(dt,time){
 }
 
 // ---------- アンダーラインと副題「Merry Christmas」（design-spec.md §3.4） ----------
-var underline=new THREE.Mesh(new THREE.BoxGeometry(26,0.14,0.14),new THREE.MeshBasicMaterial({color:0xffc95e,transparent:true,opacity:0}));
-underline.position.set(0,3.4,-22); scene.add(underline);
+var underline=new THREE.Mesh(new THREE.BoxGeometry(16.4,0.14,0.14),new THREE.MeshBasicMaterial({color:0xffc95e,transparent:true,opacity:0,fog:false}));
+underline.position.set(0,5.1,-22); scene.add(underline); // 文字（中心y=7・高さ≒1.7）の直下、幅も可視範囲に合わせた
 var subtitleTex=(function(){
   var cv=document.createElement('canvas'); cv.width=1024; cv.height=128;
   var ctx=cv.getContext('2d'); ctx.clearRect(0,0,cv.width,cv.height);
@@ -529,8 +639,8 @@ var subtitleTex=(function(){
   ctx.fillText('M e r r y   C h r i s t m a s',cv.width/2,cv.height/2);
   return new THREE.CanvasTexture(cv);
 })();
-var subtitle=new THREE.Mesh(new THREE.PlaneGeometry(13,1.6),new THREE.MeshBasicMaterial({map:subtitleTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-subtitle.position.set(0,1.9,-22); scene.add(subtitle);
+var subtitle=new THREE.Mesh(new THREE.PlaneGeometry(13,1.6),new THREE.MeshBasicMaterial({map:subtitleTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+subtitle.position.set(0,3.55,-22); scene.add(subtitle);
 
 // ---------- タイムライン（design-spec.md §1 に寄せた52秒＋LOOP_WAIT） ----------
 // INTRO 0-2.5 / SNOW_BUILD 2.5-8 / FIRST_PASS 8-14 / RETURN_PASS 14-20 /
@@ -562,9 +672,18 @@ document.getElementById('muteBtn').addEventListener('click',function(){
 });
 document.getElementById('startBtn').addEventListener('click',function(){
   document.getElementById('startOverlay').style.display='none';
-  start=performance.now();
+  experienceStarted=true; expStartTime=performance.now();
   startBgm(); // ユーザー操作を起点にBGM再生開始（ループ）
-  document.getElementById('gyro').click(); // ジャイロ許可も開始ボタン操作の中で取得する
+  startXR8Run(); // カメラ許可フローはこのタップ起点で XR8.run が担う（H1）。エンジン未着なら到着後に開始
+  // ジャイロ許可は開始ボタンのハンドラ内で直接取得する（拒否時はボタンから再試行できる）
+  if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(function(r){
+      if(r==='granted')document.getElementById('gyro').style.display='none';
+    }).catch(function(){});
+  } else {
+    document.getElementById('gyro').style.display='none';
+  }
+  // タイムラインの開始（start）は空ロック成立時に animate 側で設定する（M1/§5.4）
 });
 document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); }); // もう一度見る
 document.getElementById('photoBtn').addEventListener('click',function(){
@@ -574,13 +693,27 @@ document.getElementById('photoBtn').addEventListener('click',function(){
 function animate(){
 requestAnimationFrame(animate);
 var now=performance.now(), dt=Math.min(0.05,(now-(animate._p||now))/1000); animate._p=now;
-var t=start?((now-start)/1000):0, time=now/1000;
+var time=now/1000;
+// 空ロック（M1/§5.4）: 仰角+25°以上を0.8秒連続で成立とし、その瞬間をタイムラインの0秒とする。
+// XR時はXRカメラの姿勢、プレビュー時はドラッグ／ジャイロの pitch を使う。
+// 6秒以内に条件を満たさない場合は現在姿勢で強制ロックし、体験を止めない（§0.1フォールバック）。
+if(experienceStarted&&!skyLocked){
+  var elev;
+  if(xrRunning&&xrSceneObj){ var fwd=new THREE.Vector3(0,0,-1).applyQuaternion(xrSceneObj.camera.quaternion); elev=Math.asin(Math.max(-1,Math.min(1,fwd.y))); }
+  else elev=pitch;
+  var forced=(now-expStartTime>6000);
+  if(elev>=0.436||forced){ skyLockTimer+=dt; if(skyLockTimer>=0.8||forced){ skyLocked=true; start=now; } }
+  else skyLockTimer=0;
+}
+var t=(skyLocked&&start)?((now-start)/1000):0;
 frameDt=dt; // 題字演出の中央判定用フレーム時間
 snowAmount=snowAmountFor(Math.min(t,TIMELINE));
+snow.visible=skyLocked; if(snowFlakes)snowFlakes.visible=skyLocked; // M1: ロック前は雪を出さない
+mastheadPose.visible=xrRunning?mastheadTracked:experienceStarted; // 題字は開始後のみ（M2）。XR時は検出中だけ表示（H2）
 
-// 雪の落下（GLB結晶が読み込めていればそちらが正、失敗時はPoints）
-if(snowFlakes){ updateSnowflakes(dt,time); }
-else{
+// 雪の落下（Pointsが主役で常時更新。結晶GLBがあれば見せ雪として重ねる＝M4）
+if(snowFlakes)updateSnowflakes(dt,time);
+{
 for(var i=0;i<SNOW_N;i++){
 snowPos[i*3+1]-=snowSpeed[i]*dt; snowPos[i*3]+=Math.sin(time*0.8+i)*dt*0.35;
 if(snowPos[i*3+1]<-5){snowPos[i*3+1]=34; snowPos[i*3]=(Math.random()-0.5)*70;}
@@ -613,7 +746,7 @@ textPos[k*3+1]=textStart[k][1]+(targets[k][1]+7-textStart[k][1])*form + (hold?Ma
 textPos[k*3+2]=textStart[k][2]+(targets[k][2]-textStart[k][2])*form;
 }
 textGeo.attributes.position.needsUpdate=true;
-textPoints.material.size=0.28+ (hold?Math.sin(time*3)*0.05:0);
+textPoints.material.size=0.40+ (hold?Math.sin(time*3)*0.06:0);
 }
 
 // UNDERLINE 36-40s: アンダーラインと副題がフェードイン（§3.4）
@@ -622,12 +755,14 @@ var u=mClamp((t-36)/3); underline.material.opacity=u*0.95; subtitle.material.opa
 updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新
 
 // UI文案は design-spec.md §5.2 の確定文に寄せる（GATHER中は文字への集中を妨げないため無表示）
-phaseEl.textContent = t<2.5?'スマホを空に向けてください': t<4?'そのまま お待ちください…': t<7.5?'まもなく サンタがやってきます':'';
+phaseEl.textContent = !skyLocked?'スマホを空に向けてください': t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
 document.getElementById('holdBtns').style.display = t>=48?'flex':'none'; // HOLD 48s〜「もう一度見る／写真を撮る」
 
-// カメラ（XR8時はXR8が制御するためフォールバック回転を適用しない）
-if(!isXR8){ camera.rotation.order='YXZ'; camera.rotation.y=yaw; camera.rotation.x=pitch;}
+// カメラと描画（XR実行中は XR8 パイプラインが制御・描画するため、自前では何もしない＝H1）
+if(!xrRunning){
+camera.rotation.order='YXZ'; camera.rotation.y=yaw; camera.rotation.x=pitch;
 renderer.render(scene,camera);
+}
 }
 animate();
 
