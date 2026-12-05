@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v04（公開用・レビュー修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v05（公開用・最終修正版）</title>
 <style>
 html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font-family:sans-serif}
 #c{position:fixed;inset:0;display:block}
@@ -109,6 +109,9 @@ var isXR8=false;            // エンジン読込完了（モジュール登録�
 var xrRunning=false;        // XR8.run 実行済み（パイプラインが描画中）
 var xrSceneObj=null;        // XR8.Threejs.xrScene() の {scene,camera,renderer}
 var xrStartRequested=false; // エンジン到着前に開始ボタンが押された場合の予約
+var xrStarted=false;        // XRパイプラインの onStart が実際に到着したか（v05）
+var xrWatchdogTimer=null;   // onStart 未着を検出するタイマー（v05）
+var xrNoticeText='', xrNoticeUntil=0; // ガイド文の一時上書き（v05: エラー案内用）
 var experienceStarted=false; // 「ARをはじめる」押下済み
 var expStartTime=0;
 var skyLocked=false, skyLockTimer=0; // 空ロック（§5.4）
@@ -125,6 +128,11 @@ function appScenePipelineModule(){
   return {
     name:'xmas-app-scene',
     onStart:function(){
+      // v05: onStart 到着を記録する。ウォッチドッグ発動後に遅れて到着した場合は、
+      // プレビュー復帰を取り消して XR 描画へ再合流する（onStart が真実の基準）。
+      xrStarted=true;
+      if(xrWatchdogTimer){ clearTimeout(xrWatchdogTimer); xrWatchdogTimer=null; }
+      if(!xrRunning){ xrRunning=true; xrNoticeText=''; xrNoticeUntil=0; }
       try{
         var xs=window.XR8.Threejs.xrScene(); xrSceneObj=xs;
         // 自前シーンの全オブジェクト（ライト・月・星・雪・編隊・文字・題字）を XR シーンへ移す
@@ -157,6 +165,18 @@ function registerXR8Modules(){
     if(xrStartRequested)startXR8Run();
   }catch(e){ isXR8=false; /* エンジンが使えなくてもプレビューは継続 */ }
 }
+function showXrNotice(msg,ms){ // ガイド文（#phase）を一定時間だけ上書きする（v05）
+  xrNoticeText=msg; xrNoticeUntil=performance.now()+(ms||8000);
+}
+function recoverToPreview(msg){
+  // v05（M8最小対応）: XR起動が失敗・未着のまま自前描画だけ止まって黒画面に
+  // ならないよう、プレビュー描画へ自動復帰し、理由をガイド文で案内する。
+  // XR8.stop() は呼ばない: カメラ許可ダイアログの応答待ち（onStart が遅れる
+  // 正当なケース）を殺さないため。onStart が遅れて到着した場合は onStart 側で
+  // xrRunning を戻して XR 描画へ再合流する。
+  xrRunning=false; // animate() の自前 renderer.render が再開する
+  showXrNotice(msg,8000);
+}
 function startXR8Run(){
   if(xrRunning)return;
   if(!isXR8){ xrStartRequested=true; return; } // エンジン到着後に registerXR8Modules から呼ばれる
@@ -165,7 +185,14 @@ function startXR8Run(){
     if(window.XR8.XrConfig&&window.XR8.XrConfig.device)cfg.allowedDevices=window.XR8.XrConfig.device().ANY;
     window.XR8.run(cfg);
     xrRunning=true;
-  }catch(e){ /* 起動に失敗してもプレビューは継続 */ }
+    // v05: XR8.run() は非同期に失敗しても例外にならないことがあるため、onStart が
+    // 5秒以内に来なければ起動失敗とみなしてプレビューへ自動復帰する（無言化対策）。
+    if(xrWatchdogTimer)clearTimeout(xrWatchdogTimer);
+    xrWatchdogTimer=setTimeout(function(){
+      xrWatchdogTimer=null;
+      if(!xrStarted)recoverToPreview('ARを開始できませんでした。プレビューで再生します');
+    },5000);
+  }catch(e){ recoverToPreview('ARを開始できませんでした。プレビューで再生します'); }
 }
 if(typeof window.XR8!=='undefined')registerXR8Modules();
 else window.addEventListener('xrloaded',registerXR8Modules);
@@ -482,11 +509,12 @@ function startMastheadDemo(){
 }
 document.getElementById('mastheadBtn').addEventListener('click',startMastheadDemo);
 function applyMasthead(open,faceIn,boxIn,time){
-  // masthead-doors.glb が読み込めた場合、閉じた状態の見た目だけGLBに差し替える。
-  // 開閉アニメーションはヒンジ付きプリミティブ扉が担う（GLB側の開閉は未対応のため）。
-  var useGlbDoors=(typeof doorsGlbLoaded!=='undefined'&&doorsGlbLoaded&&open<0.02);
-  if(typeof doorsGlb!=='undefined'&&doorsGlb)doorsGlb.visible=!!useGlbDoors;
-  hingeL.visible=hingeR.visible=!useGlbDoors;
+  // v05（M6対応）: 扉はプリミティブ扉を正とする。masthead-doors.glb は左右パネルとも
+  // UVが u・v 全範囲（0-1）のため、題字テクスチャを貼ると題字全体が各パネルに縮んで
+  // 二重表示される（再レビューでバイナリ解析・実測）。そのため扉だけはGLB差し替えを
+  // 無効化し、題字を左右半分ずつ正しく貼ったプリミティブ扉（doorMatL/doorMatR）が
+  // 閉状態の見た目と開閉アニメーションの両方を担う。
+  hingeL.visible=hingeR.visible=true;
   hingeL.rotation.y=-open*1.85; // 左扉は左ヒンジで手前へ開く
   hingeR.rotation.y= open*1.85; // 右扉は右ヒンジで手前へ開く
   santaFace.visible=faceIn>0.01;
@@ -544,7 +572,7 @@ canvas.addEventListener('pointerup',function(e){
 // ファイル名は定数 MODEL_FILES で差し替え可能。
 // ============================================================
 var ASSET_BASE='./assets/'; // v03: サイトルート基準（公開用サイト構成）
-var MODEL_FILES={reindeer:'reindeer.glb',sleigh:'sleigh.glb',santa:'santa.glb',snowflake:'snowflake.glb',presentBox:'present-box.glb',mastheadDoors:'masthead-doors.glb'};
+var MODEL_FILES={reindeer:'reindeer.glb',sleigh:'sleigh.glb',santa:'santa.glb',snowflake:'snowflake.glb',presentBox:'present-box.glb'}; // v05: mastheadDoors は含めない（M6: 扉はプリミティブを正とする）
 var modelStatus={}; // key: 'loaded' | 'fallback'
 function fitModel(obj,target){ // バウンディングボックス最大辺を target に合わせ中心を原点へ
   var b=new THREE.Box3().setFromObject(obj), size=b.getSize(new THREE.Vector3());
@@ -581,30 +609,15 @@ loadModel('santa',function(src){
 loadModel('presentBox',function(src){
   var m=fitModel(src,1.05); presentBox.add(m); presentBoxPrim.visible=false;
 });
-// 題字の扉GLB: 閉じた状態の見た目差し替え用（開閉はプリミティブ扉、applyMasthead参照）
-var doorsGlb=null, doorsGlbLoaded=false;
-loadModel('mastheadDoors',function(src){
-  // v03統合: 扉GLBのパネル面マテリアル「MastheadPanel」に実物題字テクスチャを適用する。
-  // UVはGLB側で割り当て済み（DoorLeft前面=画像左半分 u:0-0.5／DoorRight前面=右半分 u:0.5-1.0、
-  // バイナリ解析で実測確認済み）。glTFのUV規格に合わせ flipY=false にする
-  // （Three.jsデフォルトの true だと題字が上下反転する）。
-  // 適用先はGLB側マテリアルのみ。プリミティブ扉（doorMatL/doorMatR）の
-  // 既存テクスチャ表示には触れない。
-  new THREE.TextureLoader().load(MASTHEAD_IMAGE_URL,function(tex){
-    tex.flipY=false; // glTF UV規格（原点=左上）に合わせる
-    var panelFound=false;
-    src.traverse(function(o){
-      var mats=(o.isMesh&&o.material)?(Array.isArray(o.material)?o.material:[o.material]):[];
-      mats.forEach(function(m){
-        if(m.name==='MastheadPanel'){ m.map=tex; m.needsUpdate=true; panelFound=true; }
-      });
-    });
-    // M6: パネル面へ題字を貼れなかった場合は、閉状態で題字が見えなくなるため
-    // GLB差し替え自体を無効化し、テクスチャ付きプリミティブ扉を正とする。
-    if(!panelFound)doorsGlbLoaded=false;
-  },undefined,function(){ doorsGlbLoaded=false; /* テクスチャが読めない場合もプリミティブ扉（題字付き）を正とする */ });
-  doorsGlb=fitModel(src,CARD_H); doorsGlb.visible=false; mastheadGroup.add(doorsGlb); doorsGlbLoaded=true; // 縦長カードの高さに合わせる
-});
+// 題字の扉: GLB差し替えは無効化し、プリミティブ扉を正とする（v05・M6対応）。
+// 理由: masthead-doors.glb は DoorLeft／DoorRight 両パネルの UV が u・v とも
+// 全範囲（0-1）で割り当てられており（再レビューでバイナリ解析・実測）、単一の
+// 題字テクスチャを貼ると左右各パネルに題字全体が縮んで二重に表示される。
+// プリミティブ扉は makeHalfTexture で題字画像を左右半分ずつ正しく貼れている
+// （doorMatL=左半分／doorMatR=右半分）ため、閉状態の見た目はこちらが正しい。
+// なお、この無効化は扉だけの話で、他のGLB（サンタ／トナカイ／そり／雪の結晶／
+// プレゼントBOX）の差し替えには一切影響しない。
+var doorsGlb=null, doorsGlbLoaded=false; // 互換のため変数だけ残す（常時 false ＝プリミティブ扉が正）
 // 雪の結晶GLB: 最初のメッシュを InstancedMesh 化して降らせる。失敗時は Points の雪が正のまま。
 var snowFlakes=null, snowFlakeData=[], snowAmount=1;
 loadModel('snowflake',function(src){
@@ -755,7 +768,7 @@ var u=mClamp((t-36)/3); underline.material.opacity=u*0.95; subtitle.material.opa
 updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新
 
 // UI文案は design-spec.md §5.2 の確定文に寄せる（GATHER中は文字への集中を妨げないため無表示）
-phaseEl.textContent = !skyLocked?'スマホを空に向けてください': t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
+phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?'スマホを空に向けてください': t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
 document.getElementById('holdBtns').style.display = t>=48?'flex':'none'; // HOLD 48s〜「もう一度見る／写真を撮る」
 
 // カメラと描画（XR実行中は XR8 パイプラインが制御・描画するため、自前では何もしない＝H1）
