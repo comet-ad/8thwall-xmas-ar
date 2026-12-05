@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v10（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v11（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -14,8 +14,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #ui h1{font-size:18px;margin:0 0 4px} #ui p{font-size:12px;margin:2px 0;opacity:.9}
 #gyro{position:fixed;right:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#e63946;color:#fff}
 #mastheadBtn{position:fixed;left:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#1d4ed8;color:#fff}
-#giftHint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:10;display:none;padding:10px 16px;border-radius:999px;background:rgba(198,18,45,.92);color:#fff;font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap}
-#hpBtn{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);z-index:11;display:none;padding:12px 20px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#giftHint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:27;display:none;padding:10px 16px;border-radius:999px;background:rgba(198,18,45,.92);color:#fff;font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap}
+#hpBtn{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);z-index:27;display:none;padding:12px 20px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 #recInd{position:fixed;left:12px;bottom:64px;z-index:24;display:none;padding:7px 12px;border-radius:999px;background:rgba(198,18,45,.92);color:#fff;font-size:12px}
 #videoBtn{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:24;display:none;padding:11px 18px;border:0;border-radius:999px;background:#0f766e;color:#fff;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 #videoUI{position:fixed;right:12px;bottom:64px;z-index:25;display:none;background:rgba(6,12,30,.94);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:8px;text-align:center}
@@ -31,14 +31,14 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #holdBtns button{padding:10px 18px;border:0;border-radius:999px;background:rgba(20,40,90,.9);color:#fff;font-size:14px}
 #toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:20;display:none;padding:10px 16px;border-radius:10px;background:rgba(0,0,0,.85);color:#fff;font-size:13px;white-space:nowrap}
 #muteBtn{position:fixed;right:12px;top:12px;z-index:20;padding:9px 13px;border:0;border-radius:999px;background:rgba(20,40,90,.85);color:#fff;font-size:13px}
-/* --- フォトフレーム（v10・変更2）: 画面固定オーバーレイ。カメラの向きに依存せず出し続ける --- */
+/* --- フォトフレーム（v11・修正5でデザイン変更: ゆめかわピンククリスマス）: 画面固定オーバーレイ。カメラの向きに依存せず出し続ける --- */
 #photoFrame{position:fixed;inset:0;z-index:15;display:none;pointer-events:none}
 #frameCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#frameTitle{position:absolute;top:6.2%;left:0;right:0;text-align:center;font-family:'Kaisei Decol',serif;font-weight:700;font-size:min(9vw,42px);letter-spacing:.08em;color:#ffe9a8;text-shadow:0 0 14px rgba(255,180,60,.85),0 2px 6px rgba(0,0,0,.65)}
-.frameIcon{position:absolute;font-size:min(8vw,34px);line-height:1;opacity:0;transform:scale(.4);transition:opacity .8s ease,transform .8s ease;text-shadow:0 0 10px rgba(255,210,110,.9),0 2px 5px rgba(0,0,0,.5)}
-.frameIcon.on{opacity:1;transform:scale(1)}
-/* --- 写真ボタン（v10・変更3／追加指示で自動保存方式） --- */
-#photoBtn{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:26;display:none;padding:13px 24px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:16px;box-shadow:0 2px 12px rgba(0,0,0,.55)}
+#frameTitle{position:absolute;top:6.5vh;left:0;right:0;transform:translateY(-50%);text-align:center;font-family:'Kaisei Decol',serif;font-weight:700;font-size:min(9vw,42px);letter-spacing:.08em;color:#FFF9FB;text-shadow:0 0 12px rgba(255,159,191,.85),0 0 26px rgba(255,159,191,.85),2px 3px 0 #F27CA7}
+#frameSub{position:absolute;top:calc(6.5vh + min(6.6vw,31px));left:0;right:0;text-align:center;font-family:'Mountains of Christmas',cursive;font-weight:700;font-size:min(3.8vw,18px);letter-spacing:.32em;color:#FFD9E8;text-shadow:0 0 10px rgba(255,159,191,.7),0 1px 3px rgba(0,0,0,.4);opacity:0;transition:opacity 1s ease}
+#frameSub.on{opacity:1}
+/* --- 写真ボタン（v11・修正6: フレーム出現＝録画終了後に、フレーム下辺の下へ出現させる） --- */
+#photoBtn{position:fixed;left:50%;bottom:3.2vh;transform:translateX(-50%);z-index:26;display:none;padding:13px 24px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:16px;box-shadow:0 2px 12px rgba(0,0,0,.55)}
 </style>
 
 <!-- ============================================================
@@ -93,17 +93,11 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <div id="recInd">● 撮影中</div>
 <button id="videoBtn">🎬 動画を見る</button>
 <div id="videoUI"><video id="recVideo" controls playsinline></video><p>撮影した動画</p><a id="videoSave" href="#" download="nagasaki-xmas-ar.mp4">保存</a><button id="videoDelete">削除</button><button id="videoClose">閉じる</button></div>
-<!-- フォトフレーム（v10・変更2）: サンタが1周したら画面固定で出現し、カメラを動かしても消えない -->
+<!-- フォトフレーム（v11・修正5: ゆめかわピンククリスマス）: サンタが1周したら画面固定で出現し、カメラを動かしても消えない。枠・モチーフは frameCanvas へ Canvas 描画（OS絵文字は使わない） -->
 <div id="photoFrame">
 <canvas id="frameCanvas"></canvas>
 <div id="frameTitle">メリークリスマス</div>
-<span class="frameIcon" style="left:2.2%;top:3.2%">⭐</span>
-<span class="frameIcon" style="right:2.2%;top:3.2%">❄️</span>
-<span class="frameIcon" style="left:1.2%;top:47%">🔔</span>
-<span class="frameIcon" style="right:1.2%;top:47%">⭐</span>
-<span class="frameIcon" style="left:2.2%;bottom:3.2%">🎁</span>
-<span class="frameIcon" style="right:2.2%;bottom:3.2%">🎄</span>
-<span class="frameIcon" style="left:46%;bottom:1.6%">❄️</span>
+<div id="frameSub">Merry Christmas ♡</div>
 </div>
 <button id="photoBtn">📷 写真を撮る</button>
 <div id="holdBtns"><button id="replayBtn">もう一度見る</button></div>
@@ -365,14 +359,53 @@ var SKY_LOCK_ELEV=1.05; // 空ロックの仰角 ≒60°（中心80°の手前�
 var skyRig=new THREE.Group(); skyRig.position.set(0,0,6); skyRig.rotation.x=SKY_RIG_TILT; scene.add(skyRig);
 function addToSky(obj){ skyRig.add(obj); }
 
-// ---------- サンタ周回用の世界空間 orbitRig（v10・変更1） ----------
+// ---------- 重力方向の推定（v11・修正3） ----------
+// v10では軌道面を「ワールド空間の水平（XZ面）」と決め打ちしていたが、実機では
+// サンタが地面に対して垂直に動いて見えた。原因は、XRのワールド座標系が開始
+// 時点の端末姿勢（空へ向けた姿勢）で基準化されうることで、ワールドの +Y が
+// 現実の重力の上と一致しないまま軌道面だけが傾いていたためと考えられる。
+// v11では deviceorientation の beta/gamma（端末の傾き＝重力基準の情報）から
+// カメラ座標系での重力方向を求め、アクティブカメラのワールド姿勢で変換して
+// 「現実の重力の上」gravUp を毎フレーム推定する。軌道面はこの gravUp に
+// 対して垂直な面（＝地面と平行な面）に置く。
+// 【導出】端末座標系（背面カメラの three.js カメラ座標系と一致）での重力
+// （下向き）: g_cam = (cosβ·sinγ, −sinβ, −cosβ·cosγ)。
+// W3C の端末姿勢（内在回転 Z(α)→X(β)→Y(γ)）の逆回転を地球座標系の
+// 重力 (0,0,-1) へ適用したもので、α（方位）は重力軸まわりの回転のため
+// 相殺されて式に残らない（数値検証でも確認済み）。
+var gravUp=new THREE.Vector3(0,1,0); // 重力の上方向（ワールド空間・推定値。取得できない環境では +Y のまま）
+var _doBeta=null, _doGamma=0, _doTime=0;
+window.addEventListener('deviceorientation',function(e){
+  if(e.beta!==null&&e.beta!==undefined){ _doBeta=e.beta; _doGamma=e.gamma||0; _doTime=performance.now(); }
+});
+var _gravDownCam=new THREE.Vector3(), _gravDownWorld=new THREE.Vector3(), _gravTarget=new THREE.Vector3(), _gravQ=new THREE.Quaternion();
+function updateGravityUp(){
+  if(_doBeta===null||performance.now()-_doTime>2500)return; // 傾き情報が無い／古い環境では推定を更新しない
+  var b=_doBeta*Math.PI/180, g=_doGamma*Math.PI/180;
+  _gravDownCam.set(Math.cos(b)*Math.sin(g), -Math.sin(b), -Math.cos(b)*Math.cos(g));
+  activeCamera().getWorldQuaternion(_gravQ);
+  _gravDownWorld.copy(_gravDownCam).applyQuaternion(_gravQ);
+  if(_gravDownWorld.lengthSq()<1e-6)return;
+  _gravTarget.copy(_gravDownWorld).multiplyScalar(-1).normalize(); // 下向き→上向きへ
+  gravUp.lerp(_gravTarget,0.12).normalize(); // 急な振れを抑えて滑らかに追随
+}
+var _rigX=new THREE.Vector3(), _rigZ=new THREE.Vector3(), _rigA=new THREE.Vector3(0,0,-1), _rigM=new THREE.Matrix4();
+function alignOrbitRigToGravity(){ // orbitRig の +Y を重力の上へ一致させ、軌道面（ローカルXZ面）を地面と平行にする
+  _rigX.crossVectors(_rigA,gravUp);
+  if(_rigX.lengthSq()<1e-6)_rigX.set(1,0,0); else _rigX.normalize();
+  _rigZ.crossVectors(_rigX,gravUp); // 右手系: X×Y=Z
+  _rigM.makeBasis(_rigX,gravUp,_rigZ);
+  orbitRig.quaternion.setFromRotationMatrix(_rigM);
+}
+
+// ---------- サンタ周回用の世界空間 orbitRig（v10・変更1／v11・修正3） ----------
 // v09までの周回は skyRig（+58°傾斜）の子だったため、軌道面まで傾いて
 // 「空に対して上下に1周する」アクロバティックな動きに見えた。v10では編隊と
-// 軌跡を傾いていない世界空間（orbitRig＝単位姿勢）に移し、頭の真上を中心と
-// する水平な大きな円軌道で回す。中心はカメラ初期位置 (0,0,6) の真上
-// (0,19,6)、半径11・高さ一定（上下のうねりなし）。カメラから見た仰角は
-// 常に atan(19/11)≒59.9° で一定し、方位だけが360°回る＝見上げた空を
-// 大きく横切って回り続ける。幾何の数値検証は返却に記載。
+// 軌跡を世界空間（orbitRig）へ移し、頭の真上を中心とする水平な大きな円軌道
+// で回すようにした。v11ではさらに、orbitRig の姿勢そのものを重力基準で
+// 毎フレーム決め直す（alignOrbitRigToGravity）ため、開始時点のカメラ姿勢に
+// 引きずられて軌道面が傾くことがない。中心はカメラ初期位置 (0,0,6) の真上
+// （rigローカル）(0,19,6)、半径11・高さ一定（上下のうねりなし）。
 var orbitRig=new THREE.Group(); scene.add(orbitRig);
 var ORBIT_CENTER={x:0,y:19,z:6}, ORBIT_R=11, ORBIT_START=8, ORBIT_OMEGA=(Math.PI*2)/22; // 1周≒22秒
 
@@ -464,57 +497,125 @@ g.scale.setScalar(0.85);
 g.userData.parts={sleigh:sleighPart,santa:santa,reindeer:[r1,r2]}; // GLB差し替え用参照
 return g;
 }
-var santaGroup=makeSantaSleigh(); santaGroup.visible=false; orbitRig.add(santaGroup); // v10（変更1）: 周回は世界空間（orbitRig）で頭上を水平に大きく回る
-var TEAM_ROLL=60*Math.PI/180; // v08（修正2）: 当初は固定ロール+60°だったが、再レビューで「頭上通過区間では固定値では底面が主体になる」と判明したため、現在は動的選択（chooseTeamRoll）の初期値としてのみ使う
-var _aimM=new THREE.Matrix4(), _aimEye=new THREE.Vector3(), _aimTgt=new THREE.Vector3(), _aimUp=new THREE.Vector3(0,1,0); // v07: rigローカルで進行方向を向かせるための作業変数
-// ---------- 編隊ロールの動的選択（v08・再レビュー残件） ----------
-// 固定ロールでは周回のうち頭上を通過する区間で底面が主体に見えてしまうため、
-// 毎フレーム、進行軸（モデル前方+X）まわりのロール候補を走査し、「カメラから
-// 見て側面が最も見え、底面が見えない」ロール角を選ぶ。進行方向を向く基本姿勢
-// （santaGroup.quaternion）はそのまま使い、ロールだけを差し替える。
-// 選択には前フレームのロールへの小さな連続性ペナルティを入れ、適用は最大
-// 150°/秒に制限して滑らかに追随させる（急な反転で編隊が暴れないように）。
-var teamRollCur=TEAM_ROLL; // 現在適用中のロール（平滑化用）
-var _rollBaseQ=new THREE.Quaternion(), _rollQ=new THREE.Quaternion(), _rollQx=new THREE.Quaternion();
-var _rollAxisX=new THREE.Vector3(1,0,0), _rollCam=new THREE.Vector3(), _rollView=new THREE.Vector3(), _rollN=new THREE.Vector3();
-function wrapDeg(d){ while(d>180)d-=360; while(d<-180)d+=360; return d; }
-function chooseTeamRoll(px,py,pz,dt){
-  activeCamera().getWorldPosition(_rollCam); if(santaGroup.parent)santaGroup.parent.worldToLocal(_rollCam); // カメラ位置を編隊の親（v10: orbitRig）ローカルへ
-  _rollView.set(_rollCam.x-px,_rollCam.y-py,_rollCam.z-pz); // 編隊→カメラの視線方向（rigローカル）
-  if(_rollView.lengthSq()<1e-8)return teamRollCur;
-  _rollView.normalize();
-  _rollBaseQ.copy(santaGroup.quaternion); // ロール適用前の基本姿勢（進行方向を向いた状態）
-  var prevDeg=teamRollCur*180/Math.PI, bestDeg=prevDeg, bestScore=-1e9;
-  for(var deg=-180; deg<180; deg+=5){
-    _rollQx.setFromAxisAngle(_rollAxisX, deg*Math.PI/180);
-    _rollQ.multiplyQuaternions(_rollBaseQ,_rollQx);
-    _rollN.set(0,0,1).applyQuaternion(_rollQ);
-    var side=Math.abs(_rollN.dot(_rollView)); // 左右どちらかの側面がカメラを向く度合い
-    _rollN.set(0,-1,0).applyQuaternion(_rollQ);
-    var bottom=_rollN.dot(_rollView); // 底面がカメラを向く度合い（大きいほど底面が見える）
-    var score=side-bottom-0.10*Math.abs(wrapDeg(deg-prevDeg))/180; // 連続性への小さなペナルティ
-    if(score>bestScore){ bestScore=score; bestDeg=deg; }
-  }
-  var maxStep=150*dt, diff=wrapDeg(bestDeg-prevDeg); // 変化は最大150°/秒に制限
-  teamRollCur+=Math.max(-maxStep,Math.min(maxStep,diff))*Math.PI/180;
-  return teamRollCur;
+var santaGroup=makeSantaSleigh(); santaGroup.visible=false; orbitRig.add(santaGroup); // v10（変更1）: 周回は世界空間（orbitRig）で頭上を回る／v11（修正3）: rig姿勢は重力基準
+// ---------- 編隊の姿勢決定（v11・修正4: 側面を直接計算する） ----------
+// v08の「ロール候補を走査して近似的に選ぶ」方式でも実機では底面が見えたため、
+// v11では毎フレーム、基底ベクトルを直接構成して姿勢を決める:
+//   X軸（モデルの前方・鼻先） = 進行方向 f（軌道の接線）
+//   Z軸（モデルの側面法線）   = 視線 v から f 成分を取り除いた s*
+//                              （f を保ったまま側面をカメラへ向けられる最大の向き）
+//   Y軸（モデルの上）         = Z × X
+// この構成では底面法線（−Y）は v と常に直交するため、底面がカメラを向く
+// 度合いは恒等的に 0 になり、頭上通過時でも底面は主体にならない。
+// 側面の見え度は s*·v = sin(f と v のなす角) で、進行方向を保つ条件の下での
+// 理論上の最大値そのものになる（実経路の式で数値検証済み）。
+// カメラが進行軸のほぼ真上・真下に来て s* が定まらない場合だけ、前フレーム
+// の側面方向を保持して反転を防ぐ。
+var _teamF=new THREE.Vector3(), _teamV=new THREE.Vector3(), _teamS=new THREE.Vector3(), _teamU=new THREE.Vector3(), _teamCam=new THREE.Vector3(), _teamSidePrev=new THREE.Vector3(0,0,1), _teamM=new THREE.Matrix4();
+function orientTeamToCamera(px,py,pz,oa){
+  _teamF.set(-Math.sin(oa),0,Math.cos(oa)); // 進行方向＝軌道（rigローカルXZ円）の接線
+  activeCamera().getWorldPosition(_teamCam);
+  if(santaGroup.parent)santaGroup.parent.worldToLocal(_teamCam); // カメラ位置を orbitRig ローカルへ
+  _teamV.set(_teamCam.x-px,_teamCam.y-py,_teamCam.z-pz); // 編隊→カメラ（rigローカル）
+  if(_teamV.lengthSq()<1e-8)return;
+  _teamV.normalize();
+  _teamS.copy(_teamV).addScaledVector(_teamF,-_teamV.dot(_teamF)); // s*: 視線から進行方向成分を除いたもの
+  if(_teamS.lengthSq()<1e-6){ _teamS.copy(_teamSidePrev); } // 視線が進行軸とほぼ平行な退化ケースでは前フレームを保持
+  else _teamS.normalize();
+  _teamSidePrev.copy(_teamS);
+  _teamU.crossVectors(_teamS,_teamF); // 上方向 Y = Z × X（右手系: X×Y=Z を満たす）
+  _teamM.makeBasis(_teamF,_teamU,_teamS);
+  santaGroup.quaternion.setFromRotationMatrix(_teamM);
 }
 
-// ---------- 光の軌跡（後方に残るポイント列・古いほど暗くフェード） ----------
-var TRAIL_N=360, trailPos=new Float32Array(TRAIL_N*3), trailCol=new Float32Array(TRAIL_N*3), trail=[];
-var trailGeo=new THREE.BufferGeometry();
-trailGeo.setAttribute('position',new THREE.BufferAttribute(trailPos,3));
-trailGeo.setAttribute('color',new THREE.BufferAttribute(trailCol,3));
-var trailPoints=new THREE.Points(trailGeo,new THREE.PointsMaterial({size:0.38,vertexColors:true,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false}));
-trailPoints.frustumCulled=false; orbitRig.add(trailPoints); // v10（変更1）: 軌跡も編隊と同じ世界空間（orbitRig）へ
-function pushTrail(p){
-trail.unshift(p.clone()); if(trail.length>TRAIL_N)trail.pop();
-for(var i=0;i<TRAIL_N;i++){
-var q=trail[Math.min(i,trail.length-1)]||p, f=1-i/TRAIL_N;
-trailPos[i*3]=q.x; trailPos[i*3+1]=q.y; trailPos[i*3+2]=q.z;
-trailCol[i*3]=1.0*f; trailCol[i*3+1]=0.82*f; trailCol[i*3+2]=0.35*f; // 金色にフェード
+// ---------- 光の筋（v11・修正2: リボン状に作り替え） ----------
+// v10までの「点の列」の軌跡をやめ、そりの後方から常時なびいて流れる
+// リボン状の光の筋にする。履歴点（orbitRigローカル、50ms間隔・最大160点
+// ＝約8秒分≒軌道の130°）から、幅のある帯を3本（金・白・淡ピンク）生成し、
+// それぞれ位相の違う横揺れとうねりを持たせ、後方（古い点）ほど細く・
+// 暗くして消えるようにする。加算合成で発光感を出し、帯に沿ってきらめく
+// 粒子（スパークル）を重ねる。色は頂点色で黒へフェードさせるため、
+// アルファなしの加算合成で自然に消える。
+var TRAIL_N=160, trailHist=[], trailSampleLast=-1;
+var trailGroup=new THREE.Group(); trailGroup.frustumCulled=false; orbitRig.add(trailGroup); // 軌跡も編隊と同じ世界空間（orbitRig）へ
+var RIBBONS=[ // swayFreq/waveFreq は履歴点1つあたりの位相進行（rad）。帯全体で数周期だけうねる穏やかな値にする
+  {w:0.95, col:[1.00,0.78,0.35], swayAmp:0.55, swayFreq:0.055, waveAmp:0.20, waveFreq:0.080, phase:0.0},  // 金（主役）
+  {w:0.55, col:[1.00,0.96,0.90], swayAmp:0.85, swayFreq:0.045, waveAmp:0.30, waveFreq:0.065, phase:2.1},  // 白
+  {w:0.36, col:[1.00,0.55,0.72], swayAmp:1.15, swayFreq:0.038, waveAmp:0.38, waveFreq:0.052, phase:4.2}   // 淡ピンク
+];
+function makeRibbonMesh(){
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TRAIL_N*2*3),3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(TRAIL_N*2*3),3).setUsage(THREE.DynamicDrawUsage));
+  var idx=[];
+  for(var i=0;i<TRAIL_N-1;i++){ var a=i*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+  geo.setIndex(idx);
+  var mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+  mesh.frustumCulled=false;
+  trailGroup.add(mesh);
+  return mesh;
 }
-trailGeo.attributes.position.needsUpdate=true; trailGeo.attributes.color.needsUpdate=true;
+var ribbonMeshes=RIBBONS.map(function(){ return makeRibbonMesh(); });
+// きらめき粒子: 帯の上に散らす小さな点。位置と明滅は履歴点と時刻から決定的に作る
+var SPARK_N=90, sparkPos=new Float32Array(SPARK_N*3), sparkCol=new Float32Array(SPARK_N*3);
+var sparkGeo=new THREE.BufferGeometry();
+sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPos,3).setUsage(THREE.DynamicDrawUsage));
+sparkGeo.setAttribute('color',new THREE.BufferAttribute(sparkCol,3).setUsage(THREE.DynamicDrawUsage));
+var sparkPoints=new THREE.Points(sparkGeo,new THREE.PointsMaterial({size:0.30,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+sparkPoints.frustumCulled=false; trailGroup.add(sparkPoints);
+function pushTrailPoint(x,y,z){
+  trailHist.unshift({x:x,y:y,z:z});
+  if(trailHist.length>TRAIL_N)trailHist.pop();
+}
+var _trDir=new THREE.Vector3(), _trSide=new THREE.Vector3(), _trUp=new THREE.Vector3(0,1,0), _trP=new THREE.Vector3(), _trPrev=new THREE.Vector3(), _trNext=new THREE.Vector3();
+function updateTrailRibbons(time){
+  var n=trailHist.length, i, k;
+  for(k=0;k<RIBBONS.length;k++){
+    var rb=RIBBONS[k], mesh=ribbonMeshes[k], posA=mesh.geometry.attributes.position.array, colA=mesh.geometry.attributes.color.array;
+    for(i=0;i<n;i++){
+      var p=trailHist[i];
+      var pPrev=trailHist[Math.max(0,i-1)], pNext=trailHist[Math.min(n-1,i+1)];
+      _trDir.set(pPrev.x-pNext.x,pPrev.y-pNext.y,pPrev.z-pNext.z); // 履歴の並び方向（新しい→古い）
+      if(_trDir.lengthSq()<1e-8)_trDir.set(1,0,0); else _trDir.normalize();
+      _trSide.crossVectors(_trDir,_trUp);
+      if(_trSide.lengthSq()<1e-6)_trSide.set(0,0,1); else _trSide.normalize();
+      var age=i/Math.max(1,TRAIL_N-1); // 0=そりの直後, 1=最古
+      var fade=Math.pow(1-age,1.5);
+      var taper=Math.pow(1-age,1.25);
+      // 中心線: 横方向へなびく揺れ＋縦のうねり（どちらも後方ほど大きく）
+      var sway=Math.sin(i*rb.swayFreq+rb.phase+time*0.7)*rb.swayAmp*age;
+      var waveY=Math.sin(i*rb.waveFreq+rb.phase*1.7-time*1.1)*rb.waveAmp*age;
+      var cx=p.x+_trSide.x*sway, cy=p.y+waveY, cz=p.z+_trSide.z*sway;
+      var hw=rb.w*taper*0.5;
+      var vx=_trSide.x*hw, vy=0.10*Math.sin(i*0.5+rb.phase)*taper, vz=_trSide.z*hw; // 帯の幅方向（わずかに縦成分を持たせて立体感を出す）
+      var o=i*6;
+      posA[o]=cx-vx; posA[o+1]=cy-vy; posA[o+2]=cz-vz;
+      posA[o+3]=cx+vx; posA[o+4]=cy+vy; posA[o+5]=cz+vz;
+      var cr=rb.col[0]*fade, cg=rb.col[1]*fade, cb=rb.col[2]*fade;
+      colA[o]=cr; colA[o+1]=cg; colA[o+2]=cb; colA[o+3]=cr; colA[o+4]=cg; colA[o+5]=cb;
+    }
+    mesh.geometry.setDrawRange(0,Math.max(0,(n-1)*6));
+    mesh.geometry.attributes.position.needsUpdate=true;
+    mesh.geometry.attributes.color.needsUpdate=true;
+    mesh.visible=n>=2;
+  }
+  // スパークル: 履歴点に沿って散らし、時刻で明滅させる
+  for(i=0;i<SPARK_N;i++){
+    var si=Math.floor(i*(Math.max(0,n-1))/SPARK_N);
+    var sp=trailHist[si];
+    var oo=i*3;
+    if(!sp){ sparkPos[oo]=sparkPos[oo+1]=sparkPos[oo+2]=0; sparkCol[oo]=sparkCol[oo+1]=sparkCol[oo+2]=0; continue; }
+    var wob=Math.sin(i*12.9898)*43758.5453, wobF=wob-Math.floor(wob);
+    sparkPos[oo]=sp.x+Math.sin(i*2.3+time*0.9)*0.35;
+    sparkPos[oo+1]=sp.y+Math.sin(i*3.1+time*1.2)*0.28;
+    sparkPos[oo+2]=sp.z+Math.cos(i*1.7+time*0.8)*0.35;
+    var tw=0.35+0.65*Math.abs(Math.sin(time*2.6+i*1.93));
+    var sfade=Math.pow(1-si/Math.max(1,TRAIL_N-1),1.4)*tw;
+    sparkCol[oo]=1.0*sfade; sparkCol[oo+1]=0.88*sfade; sparkCol[oo+2]=0.55*sfade*(0.5+0.5*wobF);
+  }
+  sparkGeo.attributes.position.needsUpdate=true;
+  sparkGeo.attributes.color.needsUpdate=true;
+  sparkPoints.visible=n>=2;
 }
 
 // ---------- 「メリークリスマス」文字粒子（Canvasで描いてサンプリング） ----------
@@ -593,6 +694,12 @@ this.style.display='none';
 // → プレゼントBOXを差し出す → BOXタップで長崎新聞HPへ。
 // ============================================================
 var NAGASAKI_HP_URL='https://www.nagasaki-np.co.jp/';
+function openNagasakiHP(){ // v11（修正7）: HP遷移の共通経路。pointerdown のレイキャストと pointerup の中央タップが重なっても二重に開かないよう、短時間の重複を抑える
+  var n=performance.now();
+  if(openNagasakiHP._last&&n-openNagasakiHP._last<900)return;
+  openNagasakiHP._last=n;
+  window.open(NAGASAKI_HP_URL,'_blank');
+}
 // ---------- 題字アニメーション中止中（v10・ユーザー指示） ----------
 // 今回のアニメーション変更に合わせ、題字からサンタが飛び出すアニメーションは
 // 一旦中止する。検出しても演出は開始せず、題字デモボタンも無効化・非表示。
@@ -908,7 +1015,7 @@ function updateSantaFly(e,time){
 var mState='idle', mStart=0, mArmed=true, mCenterSec=0, boxTappable=false, frameDt=0, mEndTime=0;
 var giftHintEl=document.getElementById('giftHint');
 var hpBtnEl=document.getElementById('hpBtn'); // v07（修正5）: BOXタップが効かない環境でも確実にHPへ行けるボタン経路
-hpBtnEl.addEventListener('click',function(){ window.open(NAGASAKI_HP_URL,'_blank'); });
+hpBtnEl.addEventListener('click',function(){ openNagasakiHP(); });
 function mClamp(t){return t<0?0:t>1?1:t;}
 function startMastheadDemo(fromButton){
   if(MASTHEAD_SUSPENDED)return; // v10: 題字アニメーション中止中は、検出・ボタン・視線判定のいずれからも発動しない
@@ -987,11 +1094,30 @@ function updateMasthead(time){
 // 対象に含めて指で狙いやすくする。加えてHPボタン（hpBtn）でも移動できる二重化。
 var raycaster=new THREE.Raycaster();
 canvas.addEventListener('pointerdown',function(e){
+  _tapDown={x:e.clientX,y:e.clientY,t:performance.now()}; // v11（修正7）: 中央タップ判定用に押下位置を記録する
   if(!boxTappable)return;
   var mouse=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
   raycaster.setFromCamera(mouse,(xrRunning&&xrSceneObj)?xrSceneObj.camera:camera);
   if(raycaster.intersectObjects([boxHitProxy,presentBox],true).length>0){
-    window.open(NAGASAKI_HP_URL,'_blank'); // 長崎新聞HPを新規タブで開く
+    openNagasakiHP(); // 長崎新聞HPを新規タブで開く
+  }
+});
+// v11（修正7）: レイキャストが端末側で拾えない場合の保険として、写真保存後の
+// 中央サンタ表示中は「画面中央付近の短いタップ」もBOXタップとして扱う。
+// 中央サンタは常に画面中央にいるため、中央領域のタップ＝BOXへのタップと
+// みなしてよい。ドラッグ（見回し）と区別するため、短時間・小移動の
+// pointerup だけをタップと判定する。二重発火は openNagasakiHP 側で抑える。
+var _tapDown=null;
+canvas.addEventListener('pointerup',function(e){
+  if(!_tapDown)return;
+  var d0=_tapDown; _tapDown=null;
+  if(!boxTappable||!photoSantaActive)return;
+  if(performance.now()-d0.t>300)return; // 長押しはタップとみなさない
+  var dx=e.clientX-d0.x, dy=e.clientY-d0.y;
+  if(dx*dx+dy*dy>144)return; // ドラッグ（見回し）はタップとみなさない
+  var cx=window.innerWidth/2, cy=window.innerHeight/2;
+  if(Math.abs(e.clientX-cx)<window.innerWidth*0.30&&Math.abs(e.clientY-cy)<window.innerHeight*0.30){
+    openNagasakiHP();
   }
 });
 
@@ -1191,16 +1317,30 @@ document.getElementById('startBtn').addEventListener('click',function(){
   // タイムラインの開始（start）は空ロック成立時に animate 側で設定する（M1/§5.4）
 });
 document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); recStartedForRun=false; recStopDone=false; discardVideo(); hidePhotoFrame(); stopPhotoSanta(); }); // もう一度見る（v08: 前回の動画を破棄し、新しい回の撮影に備える／v10: フレームと中央サンタも仕切り直す）
-// ---------- 動画撮影（v08・修正5） ----------
+// ---------- 動画撮影（v08・修正5／v11・修正1で保存経路を作り直し） ----------
 // v07の自動スクリーンショット（CanvasScreenshot）は廃止し、自動の動画撮影へ変更。
-// 空タイムラインが開始したら自動で撮影を始め、終了（52秒）で止める。
-// XR時は公式 XR8.MediaRecorder（カメラ映像＋AR合成をMP4化）を使う。
-// 公式モジュールが無い環境では、自前キャンバスの captureStream ＋ ブラウザ標準
-// MediaRecorder で代替する。ただしXR実行中は描画をパイプライン側が行うため、
-// 代替方式ではカメラ映像を含まない（取得可否も環境依存）＝限界として明記する。
+// 空タイムラインが開始したら自動で撮影を始め、フォトフレーム出現（v11・修正6）
+// か52秒で止める。XR時は公式 XR8.MediaRecorder（カメラ映像＋AR合成）を使う。
+// 【v11・修正1の切り分けと対策】v10までの実機で「録画が保存されていない」と
+// なった。経路を点検した結果の対策は次のとおり:
+//  ・保存経路: 従来はダウンロード用リンクだけで、端末・ブラウザによっては
+//    タップしても保存が始まらないことがあった。写真と同じ「共有シート
+//    （Web Shareでファイル）第一候補／ダウンロード切替」に統一した。
+//  ・状態の見える化: 録画中／変換中／保存できます／取得失敗を、状態表示と
+//    案内文で追えるようにした。停止後は結果が届くまで「変換中」とし、
+//    20秒届かなければ取得失敗として正直に案内する（無言で終わらせない）。
+//  ・公式モジュールの実働確認: recordVideo の onStart が3.5秒以内に来なければ
+//    実働していないとみなし、XR描画キャンバス（xrScene の renderer の
+//    canvas）の captureStream ＋ブラウザ標準 MediaRecorder へ自動で切り替える。
+//  ・結果形式の吸収: Blobそのもの／dataURL／URL文字列／{videoBlob,videoUrl}
+//    のすべてを受ける。
+// 限界: 公式モジュールが配信版エンジンに含まれず、XR描画キャンバスも取得
+// できない環境では動画は残らない（その場合は取得失敗として案内する）。
 // マイク許可は求めず、BGM・音声は録音しない。
 var videoRecording=false, recStartedForRun=false, recStopDone=false;
 var videoBlobUrl=null, useXRRecorder=false;
+var videoState='none'; // none|recording|processing|ready|failed（v11・修正1: 状態表示用）
+var videoBlob=null, videoUrlStr=null, recStartConfirmed=false, recStartWatchdog=null, recResultTimer=null;
 var canvasRec=null, canvasChunks=[];
 var recIndEl=document.getElementById('recInd');
 var videoBtnEl=document.getElementById('videoBtn');
@@ -1208,76 +1348,156 @@ var videoUIEl=document.getElementById('videoUI');
 var videoEl=document.getElementById('recVideo');
 var videoSaveEl=document.getElementById('videoSave');
 function setRecInd(on){ recIndEl.style.display=on?'block':'none'; }
+function setRecIndText(txt){ recIndEl.textContent=txt; }
+function clearRecTimers(){
+  if(recStartWatchdog){ clearTimeout(recStartWatchdog); recStartWatchdog=null; }
+  if(recResultTimer){ clearTimeout(recResultTimer); recResultTimer=null; }
+}
 function discardVideo(){
+  clearRecTimers();
   if(videoBlobUrl){ try{ URL.revokeObjectURL(videoBlobUrl); }catch(e){} videoBlobUrl=null; }
+  videoBlob=null; videoUrlStr=null;
   try{ videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load(); }catch(e){}
   videoUIEl.style.display='none'; videoBtnEl.style.display='none';
+  if(videoState!=='recording')videoState='none';
+}
+function markVideoReady(){ // 動画が受け取れた（保存できる状態になった）
+  clearRecTimers();
+  videoState='ready'; setRecInd(false);
+  videoBtnEl.style.display='block'; // 「動画を見る」ボタンを出す
+  showPhotoNotice('動画の準備ができました。「動画を見る」から保存できます',4500);
 }
 function onVideoBlobReady(blob){
   if(!blob)return;
+  videoBlob=blob;
   if(videoBlobUrl){ try{ URL.revokeObjectURL(videoBlobUrl); }catch(e){} }
   videoBlobUrl=URL.createObjectURL(blob);
   var isWebm=(blob.type||'').indexOf('webm')>=0;
   videoEl.src=videoBlobUrl;
   videoSaveEl.href=videoBlobUrl;
   videoSaveEl.download='nagasaki-xmas-ar.'+(isWebm?'webm':'mp4');
-  videoBtnEl.style.display='block'; // 「動画を見る」ボタンを出す
+  markVideoReady();
 }
-function handleXRVideoResult(result){ // 公式モジュールの結果形式（Blob／URL／オブジェクト）を吸収する
+function handleXRVideoResult(result){ // 公式モジュールの結果形式（Blob／dataURL／URL／オブジェクト）を吸収する
   try{
     if(!result)return;
-    if(typeof result==='string'){ videoEl.src=result; videoSaveEl.href=result; videoSaveEl.download='nagasaki-xmas-ar.mp4'; videoBtnEl.style.display='block'; return; }
+    if(typeof Blob!=='undefined'&&result instanceof Blob){ onVideoBlobReady(result); return; }
+    if(typeof result==='string'){
+      if(result.indexOf('data:')===0){ onVideoBlobReady(dataURItoBlob(result)); return; }
+      videoUrlStr=result; videoEl.src=result; videoSaveEl.href=result; videoSaveEl.download='nagasaki-xmas-ar.mp4'; markVideoReady(); return;
+    }
     var blob=result.videoBlob||result.blob||null;
     if(blob){ onVideoBlobReady(blob); return; }
     var url=result.videoUrl||result.url||null;
-    if(url){ videoEl.src=url; videoSaveEl.href=url; videoSaveEl.download='nagasaki-xmas-ar.mp4'; videoBtnEl.style.display='block'; }
+    if(url){
+      if(typeof url==='string'&&url.indexOf('data:')===0){ onVideoBlobReady(dataURItoBlob(url)); return; }
+      videoUrlStr=url; videoEl.src=url; videoSaveEl.href=url; videoSaveEl.download='nagasaki-xmas-ar.mp4'; markVideoReady();
+    }
   }catch(e){ /* 結果が解釈できなくても体験は継続 */ }
+}
+function recordingCanvas(){ // 録画対象のキャンバス: XR実行中はパイプラインが実際に描いている XR描画キャンバスを優先する（v11・修正1）
+  if(xrRunning&&xrSceneObj&&xrSceneObj.renderer&&xrSceneObj.renderer.domElement)return xrSceneObj.renderer.domElement;
+  return canvas;
 }
 function startCanvasRecording(){
   if(videoRecording)return;
   try{
-    if(typeof MediaRecorder==='undefined'||!canvas.captureStream)return; // 非対応環境では撮影なしで体験を継続
-    var stream=canvas.captureStream(30);
+    var recCanvas=recordingCanvas();
+    if(typeof MediaRecorder==='undefined'||!recCanvas.captureStream)return; // 非対応環境では撮影なしで体験を継続
+    var stream=recCanvas.captureStream(30);
     var cand=['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm',''], mt=null;
     for(var i=0;i<cand.length;i++){ if(cand[i]===''||MediaRecorder.isTypeSupported(cand[i])){ mt=cand[i]; break; } }
     canvasRec=new MediaRecorder(stream,mt?{mimeType:mt,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000});
     canvasChunks=[];
     canvasRec.ondataavailable=function(ev){ if(ev.data&&ev.data.size)canvasChunks.push(ev.data); };
     canvasRec.onstop=function(){
-      videoRecording=false; setRecInd(false);
+      videoRecording=false;
       if(canvasChunks.length)onVideoBlobReady(new Blob(canvasChunks,{type:canvasRec.mimeType||'video/webm'}));
       canvasRec=null;
     };
-    canvasRec.start(1000); videoRecording=true; setRecInd(true);
+    canvasRec.start(1000); videoRecording=true; videoState='recording'; setRecInd(true); setRecIndText('● 撮影中');
   }catch(e){ videoRecording=false; setRecInd(false); }
 }
 function startVideoRecording(){
   if(videoRecording)return;
   discardVideo(); // 前回の動画が残っていたら破棄してから撮り直す
+  videoState='recording';
   if(xrRunning&&isXR8&&window.XR8&&window.XR8.MediaRecorder&&window.XR8.MediaRecorder.recordVideo){
     try{
-      useXRRecorder=true; videoRecording=true; setRecInd(true);
+      useXRRecorder=true; videoRecording=true; recStartConfirmed=false; setRecInd(true); setRecIndText('● 撮影中');
       window.XR8.MediaRecorder.recordVideo({
-        onStart:function(){ videoRecording=true; setRecInd(true); },
+        onStart:function(){ recStartConfirmed=true; if(recStartWatchdog){ clearTimeout(recStartWatchdog); recStartWatchdog=null; } videoRecording=true; setRecInd(true); setRecIndText('● 撮影中'); },
         onStop:function(){ videoRecording=false; setRecInd(false); },
-        onError:function(){ videoRecording=false; setRecInd(false); useXRRecorder=false; startCanvasRecording(); }, // 公式が失敗したら代替方式へ
+        onError:function(){ if(recStartWatchdog){ clearTimeout(recStartWatchdog); recStartWatchdog=null; } videoRecording=false; setRecInd(false); useXRRecorder=false; startCanvasRecording(); }, // 公式が失敗したら代替方式へ
         onPreviewReady:function(r){ handleXRVideoResult(r); }, // Android等: 変換前のプレビュー
         onVideoReady:function(r){ handleXRVideoResult(r); }
       });
+      // v11（修正1）: onStart が3.5秒以内に来なければ、公式モジュールがこの
+      // エンジンでは実働していないとみなし、キャンバス録画へ自動で切り替える
+      recStartWatchdog=setTimeout(function(){
+        recStartWatchdog=null;
+        if(useXRRecorder&&!recStartConfirmed){
+          useXRRecorder=false; videoRecording=false;
+          try{ if(window.XR8.MediaRecorder.stopRecording)window.XR8.MediaRecorder.stopRecording(); }catch(e){}
+          startCanvasRecording();
+        }
+      },3500);
       return;
     }catch(e){ useXRRecorder=false; videoRecording=false; setRecInd(false); }
   }
   startCanvasRecording();
 }
 function stopVideoRecording(){
+  var wasActive=videoRecording||useXRRecorder||videoState==='recording';
   if(useXRRecorder){
-    useXRRecorder=false; videoRecording=false; setRecInd(false);
+    useXRRecorder=false;
     try{ if(window.XR8&&window.XR8.MediaRecorder&&window.XR8.MediaRecorder.stopRecording)window.XR8.MediaRecorder.stopRecording(); }catch(e){}
-    return; // 動画の受け渡しは onVideoReady / onPreviewReady 側で行う
   }
-  if(canvasRec&&canvasRec.state!=='inactive'){ try{ canvasRec.stop(); }catch(e){ videoRecording=false; setRecInd(false); } }
-  else { videoRecording=false; setRecInd(false); }
+  if(canvasRec&&canvasRec.state!=='inactive'){ try{ canvasRec.stop(); }catch(e){} } // 受け渡しは onstop→onVideoBlobReady 側
+  videoRecording=false; setRecInd(false);
+  // v11（修正1）: 停止後は結果が届くまで「変換中」を明示し、届かなければ失敗として案内する
+  if(wasActive&&videoState!=='ready'){
+    videoState='processing'; setRecInd(true); setRecIndText('◌ 動画を変換中…');
+    showPhotoNotice('録画を終了しました。動画を変換しています…',4000);
+    if(recResultTimer)clearTimeout(recResultTimer);
+    recResultTimer=setTimeout(function(){
+      recResultTimer=null;
+      if(videoState==='processing'){ videoState='failed'; setRecInd(false); showPhotoNotice('動画を取得できませんでした。「もう一度見る」でもう一度撮影できます',5000); }
+    },20000);
+  }
 }
+// ---------- 動画の保存（v11・修正1: 写真と同じ確実な経路へ） ----------
+// 第一候補は Web Share API（ファイルを共有シートへ渡し、保存先で保存する）。
+// 使えない・キャンセルされた場合はダウンロードへ切り替える。リンクだけを
+// 置いて「タップしても何も起きない」状態にはしない。
+function downloadVideoFallback(){
+  try{
+    if(!videoBlobUrl)throw new Error('no url');
+    var a=document.createElement('a'); a.href=videoBlobUrl; a.download=videoSaveEl.download||'nagasaki-xmas-ar.mp4';
+    document.body.appendChild(a); a.click(); a.remove();
+    showPhotoNotice('保存しました（ダウンロード）',3500);
+  }catch(e){ showPhotoNotice('保存できませんでした',3500); }
+}
+function saveVideoToDevice(){
+  if(videoBlob){
+    var ext=(videoBlob.type||'').indexOf('webm')>=0?'webm':'mp4';
+    var file=null;
+    try{ if(window.File)file=new File([videoBlob],'nagasaki-xmas-ar.'+ext,{type:videoBlob.type||'video/mp4'}); }catch(e){}
+    if(file&&navigator.canShare&&navigator.share){
+      var can=false; try{ can=navigator.canShare({files:[file]}); }catch(e){}
+      if(can){
+        navigator.share({files:[file]}).then(function(){
+          showPhotoNotice('動画を渡しました。保存先で「保存」を選ぶと端末に残ります',5000);
+        }).catch(function(){ downloadVideoFallback(); }); // キャンセル・失敗時はダウンロードで保存を完了させる
+        return;
+      }
+    }
+    downloadVideoFallback(); return;
+  }
+  if(videoUrlStr){ window.open(videoUrlStr,'_blank'); showPhotoNotice('動画のリンクを開きました。再生画面のメニューから保存できます',5000); return; }
+  showPhotoNotice('保存できる動画がありません',3500);
+}
+videoSaveEl.addEventListener('click',function(e){ e.preventDefault(); saveVideoToDevice(); }); // v11: リンク遷移ではなく保存フロー（共有／ダウンロード）を実行する
 videoBtnEl.addEventListener('click',function(){ // 「動画を見る」: 再生して確認できる状態にする
   videoUIEl.style.display='block'; videoBtnEl.style.display='none';
   try{ videoEl.currentTime=0; var pr=videoEl.play(); if(pr&&pr.catch)pr.catch(function(){}); }catch(e){}
@@ -1289,19 +1509,22 @@ document.getElementById('videoClose').addEventListener('click',function(){
 });
 document.getElementById('videoDelete').addEventListener('click',function(){ discardVideo(); }); // 削除: 破棄して閉じる
 // ============================================================
-// ---------- フォトフレーム（v10・変更2） ----------
+// ---------- フォトフレーム（v10・変更2／v11・修正5でデザイン変更） ----------
 // サンタが1周以上したら、カメラの向きに関係なく画面に固定された
 // フォトフレーム風の演出を出す。実装は画面固定オーバーレイ
 // （DOM＋2Dキャンバス）で、ARの3D空間に依存しない確実な方式。
 // 光の粒が画面上から集まって枠になり、枠の周りにクリスマスの
-// アイコンがちりばめられ、上部に「メリークリスマス」（Kaisei Decol）が入る。
+// モチーフがちりばめられ、上部に「メリークリスマス」（Kaisei Decol）が入る。
 // フレームはカメラを動かしても消えず、出続ける（もう一度見るで仕切り直し）。
+// v11: デザインは調査書第3章「ゆめかわピンククリスマス」に全面変更し、
+// 出現した時点で録画を終了する（修正6・animate側で停止）。
 // ============================================================
 var photoFrameEl=document.getElementById('photoFrame');
 var frameCanvasEl=document.getElementById('frameCanvas');
 var frameCtx=frameCanvasEl.getContext('2d');
+var frameSubEl=document.getElementById('frameSub');
 var photoBtnEl=document.getElementById('photoBtn');
-var frameShown=false, frameActive=false, frameStartMs=0, frameIconsOn=false, frameParts=[];
+var frameShown=false, frameActive=false, frameStartMs=0, frameParts=[];
 function sizeFrameCanvas(){
   var dpr=Math.min(window.devicePixelRatio||1,2);
   frameCanvasEl.width=Math.round(window.innerWidth*dpr); frameCanvasEl.height=Math.round(window.innerHeight*dpr);
@@ -1313,101 +1536,296 @@ function roundedRectPath(ctx,x,y,w,h,r){
   ctx.arcTo(x+w,y+h,x+w-r,y+h,r); ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
   ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
 }
-function frameBorderPoints(w,h){ // 枠（角丸長方形の周）に沿った、光の粒の目標点列
-  var m=Math.min(w,h)*0.055, r=Math.min(w,h)*0.06, pts=[];
-  var x0=m,y0=m,x1=w-m,y1=h-m;
-  function line(ax,ay,bx,by){ var d=Math.hypot(bx-ax,by-ay), n=Math.max(2,Math.round(d/16)); for(var i=0;i<n;i++)pts.push([ax+(bx-ax)*i/n,ay+(by-ay)*i/n]); }
-  function arc(cx,cy,a0){ for(var i=0;i<8;i++){ var a=a0+i*(Math.PI/2)/8; pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]); } }
-  line(x0+r,y0,x1-r,y0); arc(x1-r,y0+r,-Math.PI/2);
-  line(x1,y0+r,x1,y1-r); arc(x1-r,y1-r,0);
-  line(x1-r,y1,x0+r,y1); arc(x0+r,y1-r,Math.PI/2);
-  line(x0,y1-r,x0,y0+r); arc(x0+r,y0+r,Math.PI);
+// ---------- フレームのデザイン（v11・修正5） ----------
+// 調査成果物 research/frame-design-research.md 第3章「ゆめかわピンククリスマス
+// 〜ミルキーリボンのフォトフレーム〜」をそのまま実装する。金色の二重枠と
+// OS絵文字は廃止し、ピンク＋ミルクホワイト基調・スカラップ縁＋パールドット・
+// Canvas描画のモチーフ（リボン／雪の結晶／ハート／星スパークル／ツリー／
+// オーナメント／羽／プレゼント／キャンディケイン）で統一する。
+// 表示用（frameCanvas）と撮影画像用（drawPhotoFrame）は同じ paintFrame を
+// 使い、配色・配置・比率を完全に一致させる。
+var FR={pink:'#FFC7DD', deep:'#FF9FBF', milk:'#FFF9FB', band:'rgba(255,214,230,0.92)', blue:'#CFE8FF', mint:'#CDEEDD', gold:'#FFE3A3', glow:'rgba(255,159,191,0.85)', titleShadow:'#F27CA7', softShadow:'rgba(120,60,90,0.18)'};
+function frameGeom(w,h){ // 仕様3.2: 余白 左右3.5vw／上3.0vh／下12.5vh（写真ボタンの帯を避ける）、帯幅 約4.2vw、角丸 約6vw
+  var u=w/100, v=h/100;
+  return {u:u, v:v, x0:3.5*u, y0:3.0*v, x1:w-3.5*u, y1:h-12.5*v, bw:4.2*u, r:6*u};
+}
+function rrPoints(x,y,w,h,r,step){ // 角丸長方形の周上の点列（時計回り・step間隔）
+  var pts=[];
+  function line(ax,ay,bx,by){ var d=Math.hypot(bx-ax,by-ay), n=Math.max(1,Math.round(d/step)); for(var i=0;i<n;i++)pts.push([ax+(bx-ax)*i/n,ay+(by-ay)*i/n]); }
+  function arc(cx,cy,a0){ var n=Math.max(2,Math.round(r*Math.PI/2/step)); for(var i=0;i<n;i++){ var a=a0+i*(Math.PI/2)/n; pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]); } }
+  line(x+r,y,x+w-r,y); arc(x+w-r,y+r,-Math.PI/2);
+  line(x+w,y+r,x+w,y+h-r); arc(x+w-r,y+h-r,0);
+  line(x+w-r,y+h,x+r,y+h); arc(x+r,y+h-r,Math.PI/2);
+  line(x,y+h-r,x,y+r); arc(x+r,y+r,Math.PI);
   return pts;
+}
+// --- モチーフ描画（フラットなパステルイラストタッチで統一） ---
+function mSparkle(ctx,x,y,s,color){ // 4点星スパークル
+  ctx.save(); ctx.translate(x,y); ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(0,-s);
+  ctx.quadraticCurveTo(s*0.14,-s*0.14,s,0); ctx.quadraticCurveTo(s*0.14,s*0.14,0,s);
+  ctx.quadraticCurveTo(-s*0.14,s*0.14,-s,0); ctx.quadraticCurveTo(-s*0.14,-s*0.14,0,-s);
+  ctx.fill(); ctx.restore();
+}
+function mHeart(ctx,x,y,s,color){ // ハート（s=半幅）
+  ctx.save(); ctx.translate(x,y); ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(0,s*0.95);
+  ctx.bezierCurveTo(-s*1.25,s*0.05,-s*0.70,-s*0.85,0,-s*0.26);
+  ctx.bezierCurveTo(s*0.70,-s*0.85,s*1.25,s*0.05,0,s*0.95);
+  ctx.fill(); ctx.restore();
+}
+function mSnow(ctx,x,y,s,color,rot,lw){ // 雪の結晶（6方向・枝付き）
+  ctx.save(); ctx.translate(x,y); ctx.rotate(rot); ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.lineCap='round';
+  for(var i=0;i<6;i++){
+    ctx.save(); ctx.rotate(i*Math.PI/3);
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-s);
+    ctx.moveTo(0,-s*0.55); ctx.lineTo(-s*0.27,-s*0.84); ctx.moveTo(0,-s*0.55); ctx.lineTo(s*0.27,-s*0.84);
+    ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+}
+function mRibbon(ctx,x,y,w,rot){ // リボン（垂れ＋左右ループ＋結び目にパール）
+  ctx.save(); ctx.translate(x,y); ctx.rotate(rot);
+  ctx.fillStyle=FR.pink; ctx.strokeStyle=FR.deep; ctx.lineWidth=Math.max(1,w*0.045);
+  ctx.beginPath(); ctx.moveTo(-w*0.10,w*0.08); ctx.lineTo(-w*0.27,w*0.52); ctx.lineTo(-w*0.07,w*0.45); ctx.lineTo(w*0.02,w*0.20); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(w*0.10,w*0.08); ctx.lineTo(w*0.27,w*0.52); ctx.lineTo(w*0.07,w*0.45); ctx.lineTo(-w*0.02,w*0.20); ctx.closePath(); ctx.fill(); ctx.stroke();
+  [-1,1].forEach(function(sg){
+    ctx.save(); ctx.translate(sg*w*0.27,0); ctx.rotate(sg*0.5);
+    ctx.beginPath(); ctx.ellipse(0,0,w*0.30,w*0.165,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore();
+  });
+  ctx.beginPath(); ctx.arc(0,0,w*0.13,0,Math.PI*2); ctx.fillStyle=FR.deep; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0,0,w*0.045,0,Math.PI*2); ctx.fillStyle='#ffffff'; ctx.fill();
+  ctx.restore();
+}
+function mTree(ctx,x,yTop,hgt,color){ // パステルツリー（yTop=先端のy、3段＋幹＋星＋ドット）
+  ctx.save(); ctx.translate(x,yTop);
+  ctx.fillStyle='#B08968'; ctx.fillRect(-hgt*0.05,hgt*0.86,hgt*0.10,hgt*0.15);
+  ctx.fillStyle=color; ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=Math.max(1,hgt*0.018);
+  for(var i=0;i<3;i++){
+    var ay=hgt*(0.06+i*0.25), by=ay+hgt*0.38, hw=hgt*(0.15+0.10*i);
+    ctx.beginPath(); ctx.moveTo(0,ay); ctx.quadraticCurveTo(hw*0.5,ay+hgt*0.22,hw,by); ctx.lineTo(-hw,by); ctx.quadraticCurveTo(-hw*0.5,ay+hgt*0.22,0,ay); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  [[-0.10,0.42],[0.09,0.55],[-0.05,0.70],[0.13,0.78]].forEach(function(d){
+    ctx.beginPath(); ctx.arc(d[0]*hgt,d[1]*hgt,hgt*0.028,0,Math.PI*2); ctx.fill();
+  });
+  ctx.restore();
+  mSparkle(ctx,x,yTop-hgt*0.02,hgt*0.11,FR.gold);
+}
+function mPresent(ctx,x,y,s){ // プレゼント箱（s=幅）
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle=FR.deep; roundedRectPath(ctx,-s/2,-s*0.30,s,s*0.62,s*0.08); ctx.fill();
+  ctx.fillStyle=FR.pink; roundedRectPath(ctx,-s*0.57,-s*0.52,s*1.14,s*0.24,s*0.08); ctx.fill();
+  ctx.fillStyle=FR.milk; ctx.fillRect(-s*0.07,-s*0.52,s*0.14,s*0.84);
+  ctx.save(); ctx.translate(0,-s*0.60); ctx.fillStyle=FR.pink; ctx.strokeStyle=FR.deep; ctx.lineWidth=Math.max(1,s*0.04);
+  [-1,1].forEach(function(sg){ ctx.save(); ctx.translate(sg*s*0.15,0); ctx.rotate(sg*0.55); ctx.beginPath(); ctx.ellipse(0,0,s*0.17,s*0.09,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore(); });
+  ctx.restore(); ctx.restore();
+}
+function mCandy(ctx,x,y,s,rot){ // キャンディケイン（白地にピンクの縞＝破線で表現）
+  ctx.save(); ctx.translate(x,y); ctx.rotate(rot); ctx.lineCap='round';
+  function canePath(){ ctx.beginPath(); ctx.moveTo(0,s*0.52); ctx.lineTo(0,-s*0.06); ctx.quadraticCurveTo(0,-s*0.44,s*0.25,-s*0.44); ctx.quadraticCurveTo(s*0.48,-s*0.44,s*0.48,-s*0.14); }
+  ctx.strokeStyle='#ffffff'; ctx.lineWidth=s*0.30; canePath(); ctx.stroke();
+  ctx.strokeStyle=FR.deep; ctx.lineWidth=s*0.30; ctx.setLineDash([s*0.17,s*0.17]); ctx.lineDashOffset=s*0.08; canePath(); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
+}
+function mOrnament(ctx,x,y,r,color){ // オーナメントボール（キャップ＋グラデーション＋ハイライト）
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='#E8A9C6'; ctx.fillRect(-r*0.22,-r*1.04,r*0.44,r*0.26);
+  var gr=ctx.createRadialGradient(-r*0.35,-r*0.38,r*0.08,0,0,r*1.05);
+  gr.addColorStop(0,'#ffffff'); gr.addColorStop(0.28,color); gr.addColorStop(1,color);
+  ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(-r*0.34,-r*0.38,r*0.15,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function mWing(ctx,x,y,s,flip){ // 天使の羽（3枚の羽根を重ねる）
+  ctx.save(); ctx.translate(x,y); ctx.scale(flip,1);
+  ctx.fillStyle='rgba(255,249,251,.95)'; ctx.strokeStyle=FR.blue; ctx.lineWidth=Math.max(1,s*0.05);
+  for(var i=0;i<3;i++){
+    ctx.save(); ctx.rotate(-0.45+i*0.30);
+    ctx.beginPath(); ctx.ellipse(s*0.34,0,s*0.36,s*0.125,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+}
+function frameMotifs(w,h){ // 仕様3.3の配置表（ord=出現順: 四隅→辺・吊り下げの順に80msずつずらす）
+  var g=frameGeom(w,h), u=g.u, v=g.v;
+  var leftX=g.x0+g.bw*0.5, rightX=g.x1-g.bw*0.5;
+  return [
+    {k:'ribbon', x:g.x0+u*1.4, y:g.y0+v*1.1, s:11*u, rot:-0.12, ord:0},
+    {k:'sparkle', x:g.x0+u*8.4, y:g.y0+v*0.5, s:2.6*u, color:FR.gold, ord:0},
+    {k:'sparkle', x:g.x0+u*0.7, y:g.y0+v*5.4, s:1.8*u, color:'#ffffff', ord:0},
+    {k:'ribbon', x:g.x1-u*1.4, y:g.y0+v*1.1, s:11*u, rot:0.12, ord:1},
+    {k:'snow', x:g.x1-u*7.4, y:g.y0+v*1.4, s:2.6*u, ord:1},
+    {k:'tree', x:g.x0+u*2.8, y:g.y1-v*1.2-13*u, s:13*u, color:FR.pink, ord:2},
+    {k:'present', x:g.x0+u*9.0, y:g.y1-v*1.7, s:6.5*u, ord:2},
+    {k:'tree', x:g.x1-u*2.8, y:g.y1-v*1.2-13*u, s:13*u, color:FR.mint, ord:3},
+    {k:'candy', x:g.x1-u*9.2, y:g.y1-v*1.9, s:7*u, rot:0.30, ord:3},
+    {k:'ornament', x:w*0.16, y:g.y0+v*4.8, s:2.25*u, color:FR.pink, ord:4},
+    {k:'ornament', x:w*0.84, y:g.y0+v*5.6, s:2.25*u, color:FR.blue, ord:4},
+    {k:'ornament', x:w*0.50, y:g.y0+v*2.7, s:1.90*u, color:'#ffffff', ord:4},
+    {k:'snow', x:leftX, y:h*0.36, s:2.5*u, ord:5},
+    {k:'heart', x:leftX, y:h*0.55, s:2.0*u, color:FR.deep, ord:5},
+    {k:'snow', x:leftX, y:h*0.70, s:2.2*u, ord:5},
+    {k:'snow', x:rightX, y:h*0.40, s:2.2*u, ord:6},
+    {k:'heart', x:rightX, y:h*0.60, s:2.0*u, color:FR.deep, ord:6},
+    {k:'snow', x:rightX, y:h*0.74, s:2.5*u, ord:6},
+    {k:'ribbonS', x:w/2, y:v*3.4, s:5*u, ord:4}
+  ];
+}
+function frameSparkles(w,h){ // 星スパークル6〜8点（金と白のみ・キラキラはここだけ）
+  var g=frameGeom(w,h), u=g.u, v=g.v;
+  return [
+    {x:w*0.30, y:g.y0+v*0.7, s:2.2*u, color:FR.gold}, {x:w*0.68, y:g.y0+v*0.4, s:1.7*u, color:'#ffffff'},
+    {x:g.x0+u*0.6, y:h*0.30, s:1.6*u, color:'#ffffff'}, {x:g.x1-u*0.6, y:h*0.33, s:2.0*u, color:FR.gold},
+    {x:w*0.24, y:g.y1-v*0.6, s:1.8*u, color:'#ffffff'}, {x:w*0.76, y:g.y1-v*0.9, s:2.3*u, color:FR.gold},
+    {x:g.x0+u*0.5, y:h*0.84, s:1.5*u, color:FR.gold}, {x:g.x1-u*0.5, y:h*0.88, s:1.6*u, color:'#ffffff'}
+  ];
+}
+function bounceScale(lt){ // ぽんっと弾む出現（0.8→1.05→1.0 系のオーバーシュート）
+  if(lt<=0)return 0; if(lt>=1)return 1;
+  var c=1.70158, t=lt-1;
+  return 1+(c+1)*t*t*t+c*t*t;
+}
+function titleFontPx(w){ // DOMタイトル（min(9vw,42px)）と canvas 側の換算をそろえる
+  var cssW=window.innerWidth||w;
+  return Math.min(w*0.09, 42*(w/cssW));
+}
+function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用で共通のフレーム描画（仕様3.6）
+  var g=frameGeom(w,h), u=g.u, v=g.v, cx=w/2;
+  var bandA=forPhoto?1:Math.min(1,el/1.2); // 帯まわりは出現時に薄くフェードインする
+  // 外側: スカラップ（半円の連なり）のフリル縁（ミルクホワイト塗り＋濃ピンクの細い輪郭）
+  var scR=g.bw*0.32;
+  var outer=rrPoints(g.x0,g.y0,g.x1-g.x0,g.y1-g.y0,g.r,scR*1.30);
+  ctx.save(); ctx.globalAlpha=bandA;
+  ctx.fillStyle=FR.milk; ctx.strokeStyle=FR.deep; ctx.lineWidth=Math.max(1,u*0.35);
+  for(var i=0;i<outer.length;i++){ ctx.beginPath(); ctx.arc(outer[i][0],outer[i][1],scR,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+  // 帯: ホワイトピンク半透明を、角丸長方形の太い線で描く（帯だけを塗るため写真の中心は消さない）
+  ctx.save(); ctx.globalAlpha=bandA;
+  ctx.strokeStyle=FR.band; ctx.lineWidth=g.bw; ctx.lineJoin='round';
+  roundedRectPath(ctx,g.x0+g.bw/2,g.y0+g.bw/2,(g.x1-g.x0)-g.bw,(g.y1-g.y0)-g.bw,Math.max(1,g.r-g.bw/2)); ctx.stroke();
+  ctx.restore();
+  // 内側: パールのドットライン（直径0.9vw・間隔2.6vw・ハイライト付き）
+  var inset=g.bw*0.80;
+  var pearls=rrPoints(g.x0+inset,g.y0+inset,(g.x1-g.x0)-inset*2,(g.y1-g.y0)-inset*2,Math.max(1,g.r-inset),u*2.6);
+  ctx.save(); ctx.globalAlpha=bandA; ctx.fillStyle='#ffffff';
+  for(var j=0;j<pearls.length;j++){
+    ctx.beginPath(); ctx.arc(pearls[j][0],pearls[j][1],u*0.45,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(pearls[j][0]-u*0.14,pearls[j][1]-u*0.14,u*0.13,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,.95)'; ctx.fill(); ctx.fillStyle='#ffffff';
+  }
+  ctx.restore();
+  // 撮影画像用: 集まった光の粒の落ち着いたきらめきを帯の上に残す（決定的な疑似乱数で毎回同じ配置）
+  if(forPhoto){
+    var bandPts=rrPoints(g.x0+g.bw/2,g.y0+g.bw/2,(g.x1-g.x0)-g.bw,(g.y1-g.y0)-g.bw,Math.max(1,g.r-g.bw/2),Math.max(10,w*0.016));
+    ctx.save();
+    for(var p2=0;p2<bandPts.length;p2++){
+      var fr2=Math.abs(Math.sin(p2*78.233)*43758.5453)%1;
+      ctx.globalAlpha=0.30+0.55*fr2;
+      ctx.fillStyle=(p2%10<6)?'#ffffff':((p2%10<9)?FR.deep:FR.gold);
+      ctx.shadowColor='rgba(255,180,210,.9)'; ctx.shadowBlur=8;
+      ctx.beginPath(); ctx.arc(bandPts[p2][0],bandPts[p2][1],(1.4+fr2*2.2)*(w/400),0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // モチーフ（出現は ord 順に80msずつずらして弾ませる。雪の結晶だけ常駐で緩やかに回転）
+  var motifs=frameMotifs(w,h);
+  for(var mi=0;mi<motifs.length;mi++){
+    var M=motifs[mi], lt=(el-(1.0+M.ord*0.08))/0.45, sc=bounceScale(lt);
+    if(sc<=0)continue;
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,Math.max(0,lt*2));
+    ctx.translate(M.x,M.y); ctx.scale(sc,sc); ctx.translate(-M.x,-M.y);
+    ctx.shadowColor=FR.softShadow; ctx.shadowOffsetY=u*0.4; ctx.shadowBlur=0;
+    if(M.k==='ribbon'||M.k==='ribbonS')mRibbon(ctx,M.x,M.y,M.s,M.rot||0);
+    else if(M.k==='snow')mSnow(ctx,M.x,M.y,M.s,'#ffffff',(nowMs/24000)*Math.PI*2*(mi%2?1:-1),Math.max(1.2,u*0.5));
+    else if(M.k==='heart')mHeart(ctx,M.x,M.y,M.s,M.color);
+    else if(M.k==='sparkle'){ ctx.shadowColor='transparent'; mSparkle(ctx,M.x,M.y,M.s,M.color); }
+    else if(M.k==='tree')mTree(ctx,M.x,M.y,M.s,M.color);
+    else if(M.k==='present')mPresent(ctx,M.x,M.y,M.s);
+    else if(M.k==='candy')mCandy(ctx,M.x,M.y,M.s,M.rot||0);
+    else if(M.k==='ornament'){
+      ctx.shadowColor='transparent';
+      ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=Math.max(1,u*0.25);
+      ctx.beginPath(); ctx.moveTo(M.x,g.y0+u*0.2); ctx.lineTo(M.x,M.y-M.s*0.85); ctx.stroke(); // 上辺からの吊り糸
+      mOrnament(ctx,M.x,M.y,M.s,M.color);
+    }
+    ctx.restore();
+  }
+  // 星スパークル（2〜3秒周期で明滅）
+  var sps=frameSparkles(w,h);
+  for(var si2=0;si2<sps.length;si2++){
+    var SP=sps[si2], sa=forPhoto?(0.55+0.4*Math.abs(Math.sin(si2*2.39))):(0.45+0.55*Math.abs(Math.sin(nowMs*0.0024+si2*1.93)));
+    ctx.save(); ctx.globalAlpha=sa*Math.min(1,el/1.2); mSparkle(ctx,SP.x,SP.y,SP.s,SP.color); ctx.restore();
+  }
+  // タイトル脇の天使の羽（タイトル幅を実測して両脇へ）
+  var tfp=titleFontPx(w);
+  ctx.save();
+  ctx.font='700 '+tfp+'px "Kaisei Decol",serif';
+  var twHalf=ctx.measureText('メリークリスマス').width/2;
+  var wingLt=(el-(1.0+4*0.08))/0.45, wingSc=bounceScale(wingLt);
+  if(wingSc>0){
+    ctx.globalAlpha=Math.min(1,Math.max(0,wingLt*2));
+    mWing(ctx,cx-twHalf-u*6.2,v*6.5,7*u,1);
+    mWing(ctx,cx+twHalf+u*6.2,v*6.5,7*u,-1);
+  }
+  ctx.restore();
+  // 撮影画像用: タイトルと副題も描く（表示用は DOM の #frameTitle / #frameSub が担う）
+  if(forPhoto){
+    ctx.save();
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='700 '+tfp+'px "Kaisei Decol",serif';
+    ctx.shadowColor=FR.glow;
+    ctx.fillStyle=FR.titleShadow; ctx.fillText('メリークリスマス',cx+Math.max(2,w*0.005),v*6.5+Math.max(2,w*0.006)); // 濃ピンクのオフセット影
+    ctx.shadowBlur=tfp*0.35; ctx.fillStyle=FR.milk; ctx.fillText('メリークリスマス',cx,v*6.5);
+    ctx.shadowBlur=tfp*0.18; ctx.shadowColor=FR.glow;
+    ctx.font='700 '+Math.round(tfp*0.42)+'px "Mountains of Christmas",cursive';
+    try{ ctx.letterSpacing=Math.round(tfp*0.10)+'px'; }catch(e){}
+    ctx.fillStyle='#FFD9E8'; ctx.fillText('Merry Christmas ♡',cx,v*6.5+tfp*0.85);
+    ctx.restore();
+  }
+}
+function frameBandTargets(w,h){ // 光の粒の目標点列（帯の中心線の周）
+  var g=frameGeom(w,h);
+  return rrPoints(g.x0+g.bw/2,g.y0+g.bw/2,(g.x1-g.x0)-g.bw,(g.y1-g.y0)-g.bw,Math.max(1,g.r-g.bw/2),Math.max(10,w*0.014));
 }
 function showPhotoFrame(){
   if(frameShown)return;
-  frameShown=true; frameActive=true; frameStartMs=performance.now(); frameIconsOn=false;
+  frameShown=true; frameActive=true; frameStartMs=performance.now();
   sizeFrameCanvas();
-  var w=frameCanvasEl.width, h=frameCanvasEl.height, targets=frameBorderPoints(w,h);
-  frameParts=targets.map(function(p){
-    return {tx:p[0],ty:p[1],sx:Math.random()*w,sy:Math.random()*h,delay:Math.random()*0.45,ph:Math.random()*6.28,sz:2+Math.random()*3.2};
+  var w=frameCanvasEl.width, h=frameCanvasEl.height, targets=frameBandTargets(w,h);
+  frameParts=targets.map(function(p,i){
+    return {tx:p[0],ty:p[1],sx:Math.random()*w,sy:Math.random()*h,delay:Math.random()*0.45,ph:Math.random()*6.28,sz:(1.4+Math.random()*2.0)*(w/400),col:(i%10<6)?'#ffffff':((i%10<9)?'#FF9FBF':'#FFE3A3')}; // 仕様3.5: 粒の色は白6:ピンク3:金1
   });
   photoFrameEl.style.display='block';
 }
 function hidePhotoFrame(){
   frameShown=false; frameActive=false; frameParts=[];
   photoFrameEl.style.display='none';
-  var icons=photoFrameEl.querySelectorAll('.frameIcon');
-  for(var i=0;i<icons.length;i++)icons[i].classList.remove('on');
+  if(frameSubEl)frameSubEl.classList.remove('on');
 }
 function updatePhotoFrame(now){
   if(!frameActive)return;
   var w=frameCanvasEl.width, h=frameCanvasEl.height, ctx=frameCtx;
   var el=(now-frameStartMs)/1000;
   ctx.clearRect(0,0,w,h);
-  var m=Math.min(w,h)*0.055, r=Math.min(w,h)*0.06, fa=Math.min(1,el/1.2);
-  // 枠: 金色の二重線＋グロー（粒が集まりきる前から薄くフェードイン）
-  ctx.save();
-  ctx.globalAlpha=fa; ctx.strokeStyle='#ffcf6e'; ctx.lineWidth=Math.max(3,w*0.006);
-  ctx.shadowColor='rgba(255,190,80,.9)'; ctx.shadowBlur=18;
-  roundedRectPath(ctx,m,m,w-2*m,h-2*m,r); ctx.stroke();
-  ctx.lineWidth=Math.max(1.5,w*0.0025); ctx.strokeStyle='#fff3d6';
-  roundedRectPath(ctx,m*1.35,m*1.35,w-2.7*m,h-2.7*m,r*0.8); ctx.stroke();
-  ctx.restore();
-  // 光の粒: 画面上のランダムな位置から枠の目標点へ集まり、到着後はきらめく
+  paintFrame(ctx,w,h,now,el,false);
+  // 光の粒: 画面上のランダムな位置から帯の目標点へ集まり、到着後はきらめく
   for(var i=0;i<frameParts.length;i++){
     var P=frameParts[i], p=mClamp((el-P.delay)/1.5), e2=p*p*(3-2*p);
     var x=P.sx+(P.tx-P.sx)*e2, y=P.sy+(P.ty-P.sy)*e2;
     var al=(p>=1)?(0.55+0.45*Math.sin(now*0.003+P.ph)):Math.max(0.15,p);
     ctx.save(); ctx.globalAlpha=al;
-    ctx.fillStyle=(i%3===0)?'#ffffff':'#ffd76a';
-    ctx.shadowColor='rgba(255,200,90,.95)'; ctx.shadowBlur=10;
+    ctx.fillStyle=P.col;
+    ctx.shadowColor='rgba(255,190,215,.95)'; ctx.shadowBlur=10;
     ctx.beginPath(); ctx.arc(x,y,P.sz,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
-  // アイコンは粒が集まり始めた少し後（1.1秒）からふわりと出す
-  if(el>1.1&&!frameIconsOn){
-    frameIconsOn=true;
-    var icons=photoFrameEl.querySelectorAll('.frameIcon');
-    for(var j=0;j<icons.length;j++)icons[j].classList.add('on');
-  }
+  // 副題はモチーフが出そろう頃（1.2秒）にフェードイン
+  if(el>1.2&&frameSubEl&&!frameSubEl.classList.contains('on'))frameSubEl.classList.add('on');
 }
-// 写真合成用: DOMフレームと同じ見た目を、撮影画像の上に2Dで描き直す
+// 写真合成用: DOMフレームと同じ見た目を、撮影画像の上に2Dで描き直す（paintFrame を共用）
 function drawPhotoFrame(ctx,w,h){
-  var m=Math.min(w,h)*0.055, r=Math.min(w,h)*0.06;
-  ctx.save();
-  ctx.strokeStyle='#ffcf6e'; ctx.lineWidth=Math.max(3,w*0.006);
-  ctx.shadowColor='rgba(255,190,80,.9)'; ctx.shadowBlur=18;
-  roundedRectPath(ctx,m,m,w-2*m,h-2*m,r); ctx.stroke();
-  ctx.lineWidth=Math.max(1.5,w*0.0025); ctx.strokeStyle='#fff3d6';
-  roundedRectPath(ctx,m*1.35,m*1.35,w-2.7*m,h-2.7*m,r*0.8); ctx.stroke();
-  ctx.restore();
-  // 枠に沿ったきらめき（決定的な疑似乱数で毎回同じ配置）
-  var pts=frameBorderPoints(w,h);
-  ctx.save();
-  for(var i=0;i<pts.length;i++){
-    var fr=Math.abs(Math.sin(i*78.233)*43758.5453)%1;
-    ctx.globalAlpha=0.35+0.6*fr; ctx.fillStyle=(i%3===0)?'#ffffff':'#ffd76a';
-    ctx.shadowColor='rgba(255,200,90,.95)'; ctx.shadowBlur=10;
-    ctx.beginPath(); ctx.arc(pts[i][0],pts[i][1],2+fr*3.2,0,Math.PI*2); ctx.fill();
-  }
-  ctx.restore();
-  // 上部の文字（Kaisei Decol）
-  ctx.save();
-  ctx.font='700 '+Math.round(w*0.088)+'px "Kaisei Decol",serif';
-  ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.shadowColor='rgba(255,180,60,.85)'; ctx.shadowBlur=16;
-  ctx.lineWidth=Math.max(2,w*0.004); ctx.strokeStyle='rgba(90,40,0,.55)';
-  var ty=h*0.105;
-  ctx.strokeText('メリークリスマス',w/2,ty);
-  ctx.fillStyle='#ffe9a8'; ctx.fillText('メリークリスマス',w/2,ty);
-  ctx.restore();
-  // 枠の周りのクリスマスアイコン（DOM側と同じ配置）
-  var icons=[['⭐',0.045,0.075],['❄️',0.955,0.075],['🔔',0.035,0.52],['⭐',0.965,0.52],['🎁',0.045,0.945],['🎄',0.955,0.945],['❄️',0.5,0.972]];
-  ctx.save();
-  ctx.font=Math.round(w*0.075)+'px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.shadowColor='rgba(255,210,110,.9)'; ctx.shadowBlur=10;
-  for(var k=0;k<icons.length;k++)ctx.fillText(icons[k][0],icons[k][1]*w,icons[k][2]*h);
-  ctx.restore();
+  paintFrame(ctx,w,h,0,10,true);
 }
 
 // ============================================================
@@ -1495,14 +1913,33 @@ function savePhotoBlob(blob){ // 保存経路の出し分け。完了したら r
   return Promise.resolve(true);
 }
 var photoBusy=false;
+var photoPhase=''; // v11（修正7）: 写真フローの段階を状態表示で追えるようにする（''|撮影中|保存済み|中央サンタ表示中）
+function captureWithTimeout(){ // v11（修正7）: 撮影取得が返ってこない端末でもフローが止まらないよう6秒で打ち切る
+  return Promise.race([
+    captureCompositeBase(),
+    new Promise(function(res){ setTimeout(function(){ res(null); },6000); })
+  ]);
+}
 photoBtnEl.addEventListener('click',function(){
-  if(photoBusy)return; photoBusy=true;
-  captureCompositeBase().then(composePhoto).then(function(blob){
+  if(photoBusy)return; photoBusy=true; photoPhase='撮影中';
+  captureWithTimeout().then(composePhoto).then(function(blob){
     photoBusy=false;
-    if(!blob){ showPhotoNotice('撮影できませんでした。ホームボタンと音量ボタンで撮影できます',4000); return; }
+    if(!blob){
+      // 撮影画像が取得できなかった場合でも、BOX→HPの経路が死なないよう中央サンタは必ず出す
+      showPhotoNotice('撮影できませんでしたが、サンタを呼びます',3500);
+      setTimeout(startPhotoSanta,500);
+      return;
+    }
+    photoPhase='保存済み';
     savePhotoBlob(blob).then(function(){
       setTimeout(startPhotoSanta,500); // 保存の0.5秒後にサンタ＋BOXを画面中央へ（追加指示: 1秒→0.5秒）
+    }).catch(function(){
+      setTimeout(startPhotoSanta,500); // 保存経路で例外が出ても中央サンタは出す
     });
+  }).catch(function(){
+    photoBusy=false;
+    showPhotoNotice('撮影できませんでしたが、サンタを呼びます',3500);
+    setTimeout(startPhotoSanta,500);
   });
 });
 
@@ -1523,12 +1960,15 @@ function startPhotoSanta(){
   santaUnit.getWorldScale(_psScaleV); flyStartScale=_psScaleV.x||1; // スケール上限計算の基準（既存変数を共用）
   worldParent().attach(santaUnit); // ワールド姿勢を保ったままワールド側へ付け替え
   santaFlying=true; // 題字側の applyMasthead にローカル姿勢をリセットさせない（既存フラグを共用）
-  photoSantaActive=true; photoSantaT0=performance.now();
+  photoSantaActive=true; photoSantaT0=performance.now(); photoPhase='中央サンタ表示中'; // v11（修正7）
+  boxHitProxy.scale.setScalar(1.5); // v11（修正7）: 中央サンタ表示中は当たり判定をさらに広げてタップを拾いやすくする
   santaFace.visible=true; presentBox.visible=true;
+  showPhotoNotice('サンタが来ました。プレゼントBOXをタップすると長崎新聞HPへ',4000); // v11（修正7）: 出現を案内でも知らせる
 }
 function stopPhotoSanta(){
   if(!photoSantaActive)return;
-  photoSantaActive=false; boxTappable=false;
+  photoSantaActive=false; boxTappable=false; photoPhase=''; // v11（修正7）
+  boxHitProxy.scale.setScalar(1);
   giftHintEl.style.display='none'; hpBtnEl.style.display='none';
   endSantaFly(); // ユニットを題字内へ戻して姿勢リセット（santaFlying も false へ）
   santaFace.visible=false; presentBox.visible=false;
@@ -1600,31 +2040,32 @@ mastheadPose.visible=MASTHEAD_SUSPENDED?false:(xrRunning?(mastheadTracked||mStat
 if(snowFlakes)updateSnowflakes(dt,time);
 updateSnowBalls(dt,time);
 
-// サンタ周回（v10・変更1）: 頭上を大きく水平に回り続ける。開始（8秒）以降は
-// 消えず、雪とともに回り続ける（従来の52秒タイムラインで編隊が消える構成は廃止）。
-// 軌道は orbitRig（世界空間）で中心 (0,19,6)・半径11・高さ一定の円。中心が
-// カメラ初期位置 (0,0,6) の真上にあるため、カメラから見た仰角は
-// atan(19/11)≒59.9° で常に一定し、方位だけが360°回る。上下に1周する
-// 縦の円にはならず、見上げた空を大きく横切って回る動きになる。
+// サンタ周回（v11・修正3）: 頭上を大きく、地面と平行に回り続ける。開始（8秒）
+// 以降は消えず、雪とともに回り続ける（従来の52秒タイムラインで編隊が消える
+// 構成は廃止）。軌道は orbitRig ローカルの中心 (0,19,6)・半径11・高さ一定の
+// 円で、orbitRig の +Y は毎フレーム重力の上（gravUp）へ一致させるため、
+// 軌道面は開始時点のカメラ姿勢に引きずられず、現実の地面と平行になる。
+// 姿勢は orientTeamToCamera が基底の直接構成で決め、側面が常にカメラを
+// 向く（修正4）。光の筋はそりの後方からリボン状に流す（修正2）。
+updateGravityUp();
+alignOrbitRigToGravity();
 var flying=t>=ORBIT_START;
 santaGroup.visible=flying;
 if(flying){
 var oa=(t-ORBIT_START)*ORBIT_OMEGA;
 var ocx=ORBIT_CENTER.x+Math.cos(oa)*ORBIT_R, ocy=ORBIT_CENTER.y, ocz=ORBIT_CENTER.z+Math.sin(oa)*ORBIT_R;
-var onx=ORBIT_CENTER.x+Math.cos(oa+0.05)*ORBIT_R, onz=ORBIT_CENTER.z+Math.sin(oa+0.05)*ORBIT_R;
 santaGroup.position.set(ocx,ocy,ocz);
-// 進行方向（円の接線）を向かせる。santaGroup は orbitRig（単位姿勢）の子なので、
-// ローカル座標のまま Matrix4.lookAt で直接計算できる。
-_aimTgt.set(onx,ocy,onz); _aimEye.set(ocx,ocy,ocz); _aimM.lookAt(_aimTgt,_aimEye,_aimUp);
-santaGroup.quaternion.setFromRotationMatrix(_aimM);
-santaGroup.rotateY(-Math.PI/2); // モデル前方(+X)を進行方向へ合わせる
-santaGroup.rotateZ(0.08); // 周回への軽いバンク（一定値。上下動は生まない）
-santaGroup.rotateX(chooseTeamRoll(ocx,ocy,ocz,dt)); // v08: カメラから側面が最も見える動的ロールは維持する
-if(Math.floor(time*30)!==animate._lastTrail){ animate._lastTrail=Math.floor(time*30); pushTrail(new THREE.Vector3(ocx+Math.sin(oa)*1.8,ocy-0.3,ocz-Math.cos(oa)*1.8)); } // 軌跡は進行方向の後方へ
-} else { trail.length=0; }
-trailPoints.visible=flying; // 非飛行時は軌跡を隠す
+orientTeamToCamera(ocx,ocy,ocz,oa); // v11（修正4）: 進行方向を保ちつつ側面法線をカメラへ向ける基底を直接構成
+if(time-trailSampleLast>=0.05){ trailSampleLast=time; pushTrailPoint(ocx+Math.sin(oa)*1.6,ocy-0.25,ocz-Math.cos(oa)*1.6); } // 筋はそりの後方（進行方向の逆）から
+updateTrailRibbons(time);
+} else { trailHist.length=0; }
+trailGroup.visible=flying; // 非飛行時は光の筋を隠す
 // v10（変更2）: サンタが1周以上したら、画面固定のフォトフレームを出現させる
-if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2)showPhotoFrame();
+// v11（修正6）: フレームが出現した時点で録画は終了する（52秒タイマーより優先）
+if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2){
+  showPhotoFrame();
+  if(recStartedForRun&&!recStopDone){ recStopDone=true; stopVideoRecording(); }
+}
 
 // v10（変更2）: 空間内の粒子文字・下線・副題は廃止した（textPoints／underline／
 // subtitle は生成側で常時非表示にしてある）。文字はサンタ1周後に画面固定の
@@ -1633,7 +2074,7 @@ if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2)showPhoto
 updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新（v10: 中止中のため実際には待機のまま）
 updatePhotoSanta(now,time); // v10（追加指示）: 写真保存後の中央サンタ＋BOX
 updatePhotoFrame(now); // v10（変更2）: フォトフレームの光の粒アニメーション
-photoBtnEl.style.display=(experienceStarted&&skyLocked)?'block':'none'; // v10（変更3）: 写真ボタンはAR稼働中だけ画面下部に出す
+photoBtnEl.style.display=frameShown?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現（＝録画終了）後に、フレーム下辺の下へ出現させる
 // v08（修正5）: 空タイムラインの開始で自動で動画撮影を始め、終了で止める
 if(skyLocked&&start&&!recStartedForRun){ recStartedForRun=true; startVideoRecording(); }
 if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoRecording(); }
@@ -1642,7 +2083,8 @@ if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoReco
 // v06: セグメンテーションが「空でない」と言っている間・空を失った間は屋外ガイドを出す。
 phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?((segFresh&&!skyGateOk)?'屋外で空に向けてください':'スマホを真上の空に向けてください'): frameShown?'📸 フレームが出ました。下の写真ボタンで撮影できます': t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
-var statusTxt='状態：'+(xrRunning?'ARモード':'プレビュー')+'／'+(segActive?('空 '+Math.round(skyRatio*100)+'%'):(skyLocked?'空ロック中':'空を探しています'))+'／'+(MASTHEAD_SUSPENDED?'題字：中止中':(mastheadTracked?'題字を検出':(mState==='run'?'題字デモ再生中':'題字を探しています')))+'／場面：'+phaseLabel(t); // v07: 現在フェーズも表示する／v10: 題字中止中はその旨を表示
+var videoStateTxt={recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''; // v11（修正1）
+var statusTxt='状態：'+(xrRunning?'ARモード':'プレビュー')+'／'+(segActive?('空 '+Math.round(skyRatio*100)+'%'):(skyLocked?'空ロック中':'空を探しています'))+'／'+(MASTHEAD_SUSPENDED?'題字：中止中':(mastheadTracked?'題字を検出':(mState==='run'?'題字デモ再生中':'題字を探しています')))+'／場面：'+phaseLabel(t)+(videoStateTxt?('／動画：'+videoStateTxt):'')+(photoPhase?('／写真：'+photoPhase):''); // v07: 現在フェーズも表示する／v10: 題字中止中はその旨を表示／v11: 動画・写真の状態も追えるようにする
 if(animate._st!==statusTxt){ animate._st=statusTxt; document.getElementById('status').textContent=statusTxt; }
 document.getElementById('holdBtns').style.display = t>=48?'flex':'none'; // HOLD 48s〜「もう一度見る」（動画は終了後に「動画を見る」が出る）
 
