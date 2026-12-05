@@ -429,8 +429,40 @@ g.userData.parts={sleigh:sleighPart,santa:santa,reindeer:[r1,r2]}; // GLB差し�
 return g;
 }
 var santaGroup=makeSantaSleigh(); santaGroup.visible=false; skyRig.add(santaGroup);
-var TEAM_ROLL=60*Math.PI/180; // v08（修正2）: 幾何検証で底面法線と視線の内積が平均-0.04（見えない）、側面が平均0.51（最も見える面）になる角度
+var TEAM_ROLL=60*Math.PI/180; // v08（修正2）: 当初は固定ロール+60°だったが、再レビューで「頭上通過区間では固定値では底面が主体になる」と判明したため、現在は動的選択（chooseTeamRoll）の初期値としてのみ使う
 var _aimM=new THREE.Matrix4(), _aimEye=new THREE.Vector3(), _aimTgt=new THREE.Vector3(), _aimUp=new THREE.Vector3(0,1,0); // v07: rigローカルで進行方向を向かせるための作業変数
+// ---------- 編隊ロールの動的選択（v08・再レビュー残件） ----------
+// 固定ロールでは周回のうち頭上を通過する区間で底面が主体に見えてしまうため、
+// 毎フレーム、進行軸（モデル前方+X）まわりのロール候補を走査し、「カメラから
+// 見て側面が最も見え、底面が見えない」ロール角を選ぶ。進行方向を向く基本姿勢
+// （santaGroup.quaternion）はそのまま使い、ロールだけを差し替える。
+// 選択には前フレームのロールへの小さな連続性ペナルティを入れ、適用は最大
+// 150°/秒に制限して滑らかに追随させる（急な反転で編隊が暴れないように）。
+var teamRollCur=TEAM_ROLL; // 現在適用中のロール（平滑化用）
+var _rollBaseQ=new THREE.Quaternion(), _rollQ=new THREE.Quaternion(), _rollQx=new THREE.Quaternion();
+var _rollAxisX=new THREE.Vector3(1,0,0), _rollCam=new THREE.Vector3(), _rollView=new THREE.Vector3(), _rollN=new THREE.Vector3();
+function wrapDeg(d){ while(d>180)d-=360; while(d<-180)d+=360; return d; }
+function chooseTeamRoll(px,py,pz,dt){
+  activeCamera().getWorldPosition(_rollCam); skyRig.worldToLocal(_rollCam); // カメラ位置を skyRig ローカルへ
+  _rollView.set(_rollCam.x-px,_rollCam.y-py,_rollCam.z-pz); // 編隊→カメラの視線方向（rigローカル）
+  if(_rollView.lengthSq()<1e-8)return teamRollCur;
+  _rollView.normalize();
+  _rollBaseQ.copy(santaGroup.quaternion); // ロール適用前の基本姿勢（進行方向を向いた状態）
+  var prevDeg=teamRollCur*180/Math.PI, bestDeg=prevDeg, bestScore=-1e9;
+  for(var deg=-180; deg<180; deg+=5){
+    _rollQx.setFromAxisAngle(_rollAxisX, deg*Math.PI/180);
+    _rollQ.multiplyQuaternions(_rollBaseQ,_rollQx);
+    _rollN.set(0,0,1).applyQuaternion(_rollQ);
+    var side=Math.abs(_rollN.dot(_rollView)); // 左右どちらかの側面がカメラを向く度合い
+    _rollN.set(0,-1,0).applyQuaternion(_rollQ);
+    var bottom=_rollN.dot(_rollView); // 底面がカメラを向く度合い（大きいほど底面が見える）
+    var score=side-bottom-0.10*Math.abs(wrapDeg(deg-prevDeg))/180; // 連続性への小さなペナルティ
+    if(score>bestScore){ bestScore=score; bestDeg=deg; }
+  }
+  var maxStep=150*dt, diff=wrapDeg(bestDeg-prevDeg); // 変化は最大150°/秒に制限
+  teamRollCur+=Math.max(-maxStep,Math.min(maxStep,diff))*Math.PI/180;
+  return teamRollCur;
+}
 
 // ---------- 光の軌跡（後方に残るポイント列・古いほど暗くフェード） ----------
 var TRAIL_N=360, trailPos=new Float32Array(TRAIL_N*3), trailCol=new Float32Array(TRAIL_N*3), trail=[];
@@ -476,6 +508,13 @@ for(i2=0;i2<raw.length;i2++) pts.push([(raw[i2][0]-cx)*sc,(cy-raw[i2][1])*sc,-16
 return pts;
 }
 var targets=[], TEXT_N=0, textPos=null, textStart=[], textGeo=null, textPoints=null;
+// v08（追加修正2）: 文字3点セット（粒子文字・下線・副題）を、周回中心 (0,8,-16) を
+// 原点とする textGroup にまとめる。形成後半〜保持ではこのグループの向きだけを
+// 「ロールを除いたカメラ基準」へ寄せ、文字を画面に対して水平・正立させる
+// （位置は周回中心のまま動かさない。詳細は updateTextAlignment のコメント参照）。
+// 粒子座標は skyRig 空間のままなので、textPoints には中心の逆オフセットを持たせて相殺する。
+var TEXT_CENTER={x:0,y:8,z:-16};
+var textGroup=new THREE.Group(); textGroup.position.set(TEXT_CENTER.x,TEXT_CENTER.y,TEXT_CENTER.z); skyRig.add(textGroup);
 function buildTextPoints(fontSpec){ // 文字粒子を（再）生成する。フォント差し替え時は作り直す
   var pts=sampleText(fontSpec);
   if(!pts.length)return;
@@ -489,7 +528,7 @@ function buildTextPoints(fontSpec){ // 文字粒子を（再）生成する。�
   }
   textGeo=new THREE.BufferGeometry(); textGeo.setAttribute('position',new THREE.BufferAttribute(textPos,3));
   textPoints=new THREE.Points(textGeo,new THREE.PointsMaterial({color:0xffd76a,size:0.40,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
-  textPoints.frustumCulled=false; addToSky(textPoints); // v07（修正8）: 文字も空アンカー（skyRig）の子にする
+  textPoints.frustumCulled=false; textPoints.position.set(-TEXT_CENTER.x,-TEXT_CENTER.y,-TEXT_CENTER.z); textGroup.add(textPoints); // v08（追加修正2）: 粒子座標はskyRig空間のまま、グループ原点で相殺
 }
 buildTextPoints('sans-serif'); // まず従来フォントで生成（プレビューを止めない）
 
@@ -532,7 +571,11 @@ var MASTHEAD_TARGET_JSON_URL='./image-targets/nagasaki-shimbun-masthead.json';
 var MASTHEAD_TARGETS=[ // 登録する全ターゲット（name は各JSONの name と一致）
   {name:'nagasaki-shimbun-masthead',      url:'./image-targets/nagasaki-shimbun-masthead.json',      hFrac:1},
   {name:'nagasaki-shimbun-masthead-core', url:'./image-targets/nagasaki-shimbun-masthead-core.json', hFrac:1872/1012},
-  {name:'nagasaki-shimbun-masthead-full', url:'./image-targets/nagasaki-shimbun-masthead-full.json', hFrac:1}
+  {name:'nagasaki-shimbun-masthead-full', url:'./image-targets/nagasaki-shimbun-masthead-full.json', hFrac:1},
+  // v08（追加修正・実写ターゲット）: ユーザーが夜空に実物の長崎新聞をかざした実写写真から
+  // 生成した第4ターゲット。実物の印刷の質感・淡い青地・白い縁取りのまま台形補正してある。
+  // 幾何は full と同一（パネル全体・hFrac:1）。生成ログは assets/image-targets/GENERATION-v08-real.md。
+  {name:'nagasaki-shimbun-masthead-real', url:'./image-targets/nagasaki-shimbun-masthead-real.json', hFrac:1}
 ];
 // hFrac = そのターゲット平面の高さに対する題字本体の高さの比。
 // core は題字中央部（縦1012/1872）だけが平面なので、全体を覆うには 1872/1012 倍が必要。
@@ -714,6 +757,10 @@ santaUnit.add(presentBox);
 var santaFlying=false;   // ユニットがワールド側へ付け替わり飛行中か
 var flyDist=2.0;         // カメラ正面の目標距離（飛行開始時に起点までの距離から決める）
 var flyStartScale=1;     // 飛行開始時点のユニットのワールドスケール
+// v08（追加修正・サイズ上限）: ユニット全体（顔+BOX）のローカル半寸法。
+// 顔プリミティブ実測（高さ2.45・幅1.7、顔スケール最大1.30）とBOX（脈動最大1.07）
+// から求めた上限値で、GLB差し替え時（顔 fit 1.7／BOX fit 1.05）でもこれを超えない。
+var UNIT_HALF_H=1.60, UNIT_HALF_W=1.13;
 var _flyAnchor=new THREE.Vector3(), _flyCamPos=new THREE.Vector3(), _flyFwd=new THREE.Vector3(), _flyTarget=new THREE.Vector3(), _flyScaleV=new THREE.Vector3();
 var _flyQ1=new THREE.Quaternion(), _flyQ2=new THREE.Quaternion();
 var _flyDummy=new THREE.Object3D();
@@ -731,6 +778,13 @@ function beginSantaFly(){
   flyDist=Math.min(Math.max(d0*0.6,Math.min(0.3,d0*0.85)),3.0);
   santaUnit.updateWorldMatrix(true,false);
   santaUnit.getWorldScale(_flyScaleV); flyStartScale=_flyScaleV.x||1;
+  // v08（追加修正・サイズ上限）: 最接近時でもユニット全体が画面の縦横 約70% 以内に
+  // 収まるよう、必要な距離を flyDist の下限にする（下限は起点までの距離の92%まで。
+  // それでも足りない場合は updateSantaFly 側のスケール上限で受ける）。
+  var camB=activeCamera();
+  var tanVB=Math.tan((camB.fov||68)*Math.PI/360), tanHB=tanVB*(camB.aspect||0.5);
+  var needDist=Math.max(UNIT_HALF_H/(0.70*tanVB), UNIT_HALF_W/(0.70*tanHB))*flyStartScale*1.1;
+  flyDist=Math.min(Math.max(flyDist,needDist), d0*0.92);
   worldParent().attach(santaUnit); // ワールド姿勢を保ったままワールド側へ付け替え
   santaFlying=true;
 }
@@ -761,7 +815,14 @@ function updateSantaFly(e,time){
   _flyDummy.position.copy(santaUnit.position); _flyDummy.up.set(0,1,0); _flyDummy.lookAt(_flyCamPos);
   _flyQ2.copy(_flyDummy.quaternion);
   santaUnit.quaternion.slerpQuaternions(_flyQ1,_flyQ2,flyAmt);
-  santaUnit.scale.setScalar(Math.max(0.01,flyStartScale*(1+0.1*flyAmt))); // 接近に合わせて僅かに大きくする
+  // v08（追加修正・サイズ上限）: 接近に合わせて僅かに大きくする（最大+10%）が、
+  // 現在のカメラ距離でユニット全体が画面の縦横 約70% を超える場合はスケールを
+  // 抑え、顔やBOXが見切れないようにする（縦・横のうち厳しい方で制限）。
+  var tanVS=Math.tan((cam.fov||68)*Math.PI/360), tanHS=tanVS*(cam.aspect||0.5);
+  var distNow=santaUnit.position.distanceTo(_flyCamPos);
+  var kMax=Math.min(0.70*distNow*tanVS/UNIT_HALF_H, 0.70*distNow*tanHS/UNIT_HALF_W)/flyStartScale;
+  var kCap=Math.max(0.01,Math.min(1+0.1*flyAmt,kMax)); // 下限は上限を壊さない値に留める（数値検証で確認済み）
+  santaUnit.scale.setScalar(Math.max(0.01,flyStartScale*kCap));
 }
 
 // --- 題字演出の状態機械（空ARの45秒ループとは独立に動作） ---
@@ -932,7 +993,7 @@ function updateSnowflakes(dt,time){
 
 // ---------- アンダーラインと副題「Merry Christmas」（design-spec.md §3.4） ----------
 var underline=new THREE.Mesh(new THREE.BoxGeometry(11.7,0.14,0.14),new THREE.MeshBasicMaterial({color:0xffc95e,transparent:true,opacity:0,fog:false}));
-underline.position.set(0,7.0,-16); skyRig.add(underline); // v08（修正3）: 文字（中心 (0,8,-16)・高さ≒1.16）の直下へ追随
+underline.position.set(0,-1.0,0); textGroup.add(underline); // v08（追加修正2）: textGroup（原点=周回中心 (0,8,-16)）基準では、従来の (0,7.0,-16) は (0,-1.0,0) に相当
 var subtitleCanvas=document.createElement('canvas'); subtitleCanvas.width=1024; subtitleCanvas.height=128;
 var subtitleTex=new THREE.CanvasTexture(subtitleCanvas);
 function drawSubtitle(fontSpec){ // v06（修正3）: 副題の書体を差し替え可能にした
@@ -954,7 +1015,48 @@ if(document.fonts&&document.fonts.load){
   }).catch(function(){ /* フォールバックのまま継続 */ });
 }
 var subtitle=new THREE.Mesh(new THREE.PlaneGeometry(9.5,1.6),new THREE.MeshBasicMaterial({map:subtitleTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
-subtitle.position.set(0,5.55,-16); skyRig.add(subtitle); // v08（修正3）: 副題も文字・下線と同じ z=-16 へ
+subtitle.position.set(0,-2.45,0); textGroup.add(subtitle); // v08（追加修正2）: textGroup 基準では、従来の (0,5.55,-16) は (0,-2.45,0) に相当
+
+// ---------- 文字の最終配置をカメラに対して水平・正立させる（v08・追加修正2） ----------
+// 文字3点セットは skyRig（固定空間）の中にあるため、そのままだとスマホの傾き
+// （ロール）や向きによって文字が画面上で傾いて見えうる。そこで形成の後半
+// （33s）から保持（38s）にかけて、textGroup の向きを次の姿勢へ滑らかに寄せる:
+//   ・位置は周回中心 (0,8,-16) のまま動かさない
+//   ・文字面の +Z はカメラの位置を向き（カメラの方を向く）
+//   ・文字の上（+Y）は、カメラの上方向から視線方向の成分を取り除いた方向
+//     （＝ロール成分を除いたカメラ基準）に一致させる
+// これでユーザーがスマホを少し傾けても、文字の並びは画面の横方向と平行に
+// 保たれ、傾かず正立して読める。向きは毎フレーム現在のカメラから決め直す
+// ため保持中も追随するが、追随は「位置→カメラ」の向きと上の射影で自然に
+// 決まる範囲に限られ、形成位置（周回中心）との整合は崩れない。
+// カメラの上が視線とほぼ平行になる姿勢（射影が潰れる場合）は、前回までに
+// 求めた目標姿勢を維持して破綻を避ける。
+var _txtCamPos=new THREE.Vector3(), _txtPos=new THREE.Vector3(), _txtZ=new THREE.Vector3(), _txtUp=new THREE.Vector3(), _txtX=new THREE.Vector3(), _txtY=new THREE.Vector3();
+var _txtCamQ=new THREE.Quaternion(), _txtParentQ=new THREE.Quaternion(), _txtQd=new THREE.Quaternion(), _txtQlocal=new THREE.Quaternion(), _txtIdentityQ=new THREE.Quaternion();
+var _txtM=new THREE.Matrix4(), _txtHasTarget=false;
+function updateTextAlignment(amt){ // amt: 0=skyRigの固定向きのまま／1=完全にカメラ基準（水平・正立）
+  if(amt<=0){ textGroup.quaternion.identity(); _txtHasTarget=false; return; }
+  var cam=activeCamera();
+  cam.getWorldPosition(_txtCamPos); cam.getWorldQuaternion(_txtCamQ);
+  textGroup.getWorldPosition(_txtPos);
+  _txtZ.copy(_txtCamPos).sub(_txtPos); // 文字→カメラ方向（文字面の +Z の向け先）
+  if(_txtZ.lengthSq()>1e-8){
+    _txtZ.normalize();
+    _txtUp.set(0,1,0).applyQuaternion(_txtCamQ); // カメラの上（ワールド空間）
+    _txtUp.addScaledVector(_txtZ,-_txtUp.dot(_txtZ)); // 視線方向の成分を除去＝ロール成分を取り除く
+    if(_txtUp.lengthSq()>1e-6){
+      _txtUp.normalize();
+      _txtX.crossVectors(_txtUp,_txtZ).normalize(); // 文字の右方向
+      _txtY.crossVectors(_txtZ,_txtX); // 直交化した文字の上方向
+      _txtM.makeBasis(_txtX,_txtY,_txtZ);
+      _txtQd.setFromRotationMatrix(_txtM); // ワールド空間での目標姿勢
+      skyRig.getWorldQuaternion(_txtParentQ).invert();
+      _txtQlocal.multiplyQuaternions(_txtParentQ,_txtQd); // skyRig ローカル姿勢へ変換
+      _txtHasTarget=true;
+    }
+  }
+  if(_txtHasTarget) textGroup.quaternion.slerpQuaternions(_txtIdentityQ,_txtQlocal,amt);
+}
 
 // ---------- タイムライン（design-spec.md §1 に寄せた52秒＋LOOP_WAIT） ----------
 // INTRO 0-2.5 / SNOW_BUILD 2.5-8 / FIRST_PASS 8-14 / RETURN_PASS 14-20 /
@@ -1152,7 +1254,7 @@ _aimTgt.set(nx,ny,nz); _aimEye.set(cx,cy,cz); _aimM.lookAt(_aimTgt,_aimEye,_aimU
 santaGroup.quaternion.setFromRotationMatrix(_aimM);
 santaGroup.rotateY(-Math.PI/2); // モデル前方(+X)を進行方向へ合わせる
 santaGroup.rotateZ(Math.sin(a*2)*0.08); // 軽いバンク
-santaGroup.rotateX(TEAM_ROLL); // v08（修正2）: 進行軸まわりのロールで底面を視界から外し、側面を見せる
+santaGroup.rotateX(chooseTeamRoll(cx,cy,cz,dt)); // v08（再レビュー残件）: 固定ロールをやめ、カメラから側面が最も見えるロールを毎フレーム動的に選ぶ
 if(Math.floor(time*30)!==animate._lastTrail){ animate._lastTrail=Math.floor(time*30); pushTrail(new THREE.Vector3(cx-1.5,cy-0.3,cz));}
 } else { trail.length=0;}
 trailPoints.visible=flying; // 非飛行時は軌跡を隠し、ループ境界で残像を残さない
@@ -1172,6 +1274,11 @@ textPoints.material.size=0.40+ (hold?Math.sin(time*3)*0.06:0);
 
 // UNDERLINE 36-40s: アンダーラインと副題がフェードイン（§3.4）
 var u=mClamp((t-36)/3); underline.material.opacity=u*0.95; subtitle.material.opacity=u*0.85;
+
+// v08（追加修正2）: 形成の後半（33s）から保持（38s）にかけて、文字の向きを
+// ロールを除いたカメラ基準へ滑らかに寄せ、画面に対して水平・正立させる。
+// 33sより前（形成の前半まで）は skyRig の固定向きのまま（amt=0で単位姿勢へ戻す）。
+updateTextAlignment(ease(mClamp((t-33)/5)));
 
 updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新
 // v08（修正5）: 空タイムラインの開始で自動で動画撮影を始め、終了で止める
