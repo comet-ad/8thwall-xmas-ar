@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v16（公開用・実機修正版）</title>
+<!-- v17（セキュリティ）: 参照元URLの外部送信を同一オリジン粒度までに制限 -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
+     script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v17（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -61,11 +66,12 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
   research/8thwall-tech-research.md §1 参照）。
 ※下記のエンジン読み込みタグは既定で有効。CDNへ接続できない
   開発環境では自動的に通常3Dプレビューへフォールバックする。
-  配信時は検証した版でピン留めし、自前HTTPSホスティングへ
-  バイナリ一式を同梱（self-host）することを推奨する。
+  v17（セキュリティ）: バージョンを @1.0.0 にピン留めし、SRI
+  （integrity）を付けた。自前HTTPSホスティングへの同梱
+  （self-host）は将来の選択肢として残す。
   data-preload-chunks="slam": World Tracking / Image Targets 用。
 ============================================================ -->
-<script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js" async crossorigin="anonymous" data-preload-chunks="slam"></script>
+<script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js" integrity="sha384-sH8AXfEATN+EQxSgGL852nRJGeh567wcA55RkkDGgi0cWoE5Zh0Mi8c2bxsLZuya" async crossorigin="anonymous" data-preload-chunks="slam"></script>
 <!-- ============================================================
 【8thWall Image Target（長崎新聞題字）― v04で生成・同梱済み】
 1) ターゲット画像は実物ファイルを正とする:
@@ -85,8 +91,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
    プレビューでは題字カードが画面中央付近に入った判定、または
    「題字デモ開始」ボタンで同じ演出が発動する。
 ============================================================ -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" integrity="sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E" crossorigin="anonymous"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -94,7 +100,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <h1>🎄 メリークリスマス AR（プレビュー）</h1>
 <p>ドラッグ／スワイプで見回せます。スマホを空に向けるイメージでご覧ください。</p>
 <p id="phase">スマホを空に向けてください</p>
-<p id="status" style="font-size:11px;opacity:.75"></p>
+<p id="status" style="font-size:11px;opacity:.75;display:none"></p>
 </div>
 <button id="gyro">ジャイロを許可</button>
 <button id="muteBtn">🔊 BGM</button>
@@ -130,6 +136,10 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <script>
 (function(){
 'use strict';
+// v17（セキュリティ）: 開発用ステータス表示（#status）は公開時は既定で非表示。
+// 実機デバッグ時のみ URL に ?debug=1 を付けると表示される。
+var DEBUG_UI=/[?&]debug=1(?:&|$)/.test(window.location.search);
+if(DEBUG_UI){ var _stEl=document.getElementById('status'); if(_stEl)_stEl.style.display='block'; }
 // ---------- 基本セットアップ ----------
 var canvas=document.getElementById('c');
 var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:true});
@@ -723,7 +733,7 @@ function openNagasakiHP(){ // v11（修正7）: HP遷移の共通経路。pointe
   var n=performance.now();
   if(openNagasakiHP._last&&n-openNagasakiHP._last<900)return;
   openNagasakiHP._last=n;
-  window.open(NAGASAKI_HP_URL,'_blank');
+  window.open(NAGASAKI_HP_URL,'_blank','noopener,noreferrer'); // v17: 遷移先に window.opener を渡さない
 }
 // ---------- 題字アニメーション中止中（v10・ユーザー指示） ----------
 // 今回のアニメーション変更に合わせ、題字からサンタが飛び出すアニメーションは
@@ -1525,7 +1535,7 @@ function saveVideoToDevice(){
     }
     downloadVideoFallback(); return;
   }
-  if(videoUrlStr){ window.open(videoUrlStr,'_blank'); showPhotoNotice('動画のリンクを開きました。再生画面のメニューから保存できます',5000); return; }
+  if(videoUrlStr){ window.open(videoUrlStr,'_blank','noopener,noreferrer'); showPhotoNotice('動画のリンクを開きました。再生画面のメニューから保存できます',5000); return; } // v17: window.open に noopener,noreferrer を付与
   showPhotoNotice('保存できる動画がありません',3500);
 }
 videoSaveEl.addEventListener('click',function(e){ e.preventDefault(); saveVideoToDevice(); }); // v11: リンク遷移ではなく保存フロー（共有／ダウンロード）を実行する
