@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v11（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v12（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -39,6 +39,12 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #frameSub.on{opacity:1}
 /* --- 写真ボタン（v11・修正6: フレーム出現＝録画終了後に、フレーム下辺の下へ出現させる） --- */
 #photoBtn{position:fixed;left:50%;bottom:3.2vh;transform:translateX(-50%);z-index:26;display:none;padding:13px 24px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:16px;box-shadow:0 2px 12px rgba(0,0,0,.55)}
+/* --- 中央サンタ（v12・修正4）: 写真保存後に画面中央へ出す背景透過キャラクター画。CGではなく画面固定オーバーレイで確実に出現させる。コンテナは正方形で、キャラクター本体は画面の縦横とも70%以内に収まる --- */
+#santaOverlay{position:fixed;left:50%;top:50%;width:min(80vw,48vh);aspect-ratio:1/1;transform:translate(-50%,-50%);z-index:28;display:none;pointer-events:none}
+#santaOverlay.on{animation:santaIn .7s ease forwards}
+@keyframes santaIn{0%{opacity:0;transform:translate(-50%,-44%) scale(.55)}60%{opacity:1}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#santaImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+#santaBoxTap{position:absolute;left:35.8%;top:46.5%;width:28%;height:30.5%;pointer-events:auto;cursor:pointer}
 </style>
 
 <!-- ============================================================
@@ -98,6 +104,11 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <canvas id="frameCanvas"></canvas>
 <div id="frameTitle">メリークリスマス</div>
 <div id="frameSub">Merry Christmas ♡</div>
+</div>
+<!-- 中央サンタ（v12・修正4）: 写真保存0.5秒後に画面中央へ出現するキャラクター画（背景透過）。BOX位置（画像比 x35.8〜63.8%／y46.5〜77.0%）にタップ領域を重ねる -->
+<div id="santaOverlay">
+<img id="santaImg" alt="プレゼントを持つサンタ">
+<div id="santaBoxTap"></div>
 </div>
 <button id="photoBtn">📷 写真を撮る</button>
 <div id="holdBtns"><button id="replayBtn">もう一度見る</button></div>
@@ -398,16 +409,22 @@ function alignOrbitRigToGravity(){ // orbitRig の +Y を重力の上へ一致�
   orbitRig.quaternion.setFromRotationMatrix(_rigM);
 }
 
-// ---------- サンタ周回用の世界空間 orbitRig（v10・変更1／v11・修正3） ----------
+// ---------- サンタ周回用の世界空間 orbitRig（v10・変更1／v11・修正3／v12・修正2） ----------
 // v09までの周回は skyRig（+58°傾斜）の子だったため、軌道面まで傾いて
 // 「空に対して上下に1周する」アクロバティックな動きに見えた。v10では編隊と
-// 軌跡を世界空間（orbitRig）へ移し、頭の真上を中心とする水平な大きな円軌道
-// で回すようにした。v11ではさらに、orbitRig の姿勢そのものを重力基準で
-// 毎フレーム決め直す（alignOrbitRigToGravity）ため、開始時点のカメラ姿勢に
-// 引きずられて軌道面が傾くことがない。中心はカメラ初期位置 (0,0,6) の真上
-// （rigローカル）(0,19,6)、半径11・高さ一定（上下のうねりなし）。
+// 軌跡を世界空間（orbitRig）へ移し、水平な大きな円軌道で回すようにした。
+// v11ではさらに、orbitRig の姿勢そのものを重力基準で毎フレーム決め直す
+// （alignOrbitRigToGravity）ため、開始時点のカメラ姿勢に引きずられて
+// 軌道面が傾くことがない。軌道は重力基準の水平を維持し、高さ一定
+// （上下のうねりなし）。
+// v12（修正2）: 周回の見かけの高さを、従来の仰角約60度（中心 (0,19,6)・
+// 半径11、カメラ初期位置 (0,0,6) から見て atan(19/11)≒59.9度）から
+// 仰角約20度（目線より少し高いところを周回している配置）へ変更した。
+// 中心の高さを 4.0 に下げると、中心の真下にあるカメラ初期位置から見た
+// 軌道点の仰角は atan(4.0/11)≒19.98度 ≒ 20度になる（軌道上の全点で
+// 水平距離は半径11に等しいため、仰角は全周で一定）。
 var orbitRig=new THREE.Group(); scene.add(orbitRig);
-var ORBIT_CENTER={x:0,y:19,z:6}, ORBIT_R=11, ORBIT_START=8, ORBIT_OMEGA=(Math.PI*2)/22; // 1周≒22秒
+var ORBIT_CENTER={x:0,y:4.0,z:6}, ORBIT_R=11, ORBIT_START=8, ORBIT_OMEGA=(Math.PI*2)/22; // 1周≒22秒
 
 // 月と星空
 var moon=new THREE.Mesh(new THREE.SphereGeometry(1.4,24,24),new THREE.MeshBasicMaterial({color:0xfff6c9}));
@@ -528,15 +545,17 @@ function orientTeamToCamera(px,py,pz,oa){
   santaGroup.quaternion.setFromRotationMatrix(_teamM);
 }
 
-// ---------- 光の筋（v11・修正2: リボン状に作り替え） ----------
+// ---------- 光の筋（v11・修正2: リボン状に作り替え／v12・修正3: 履歴短縮） ----------
 // v10までの「点の列」の軌跡をやめ、そりの後方から常時なびいて流れる
-// リボン状の光の筋にする。履歴点（orbitRigローカル、50ms間隔・最大160点
-// ＝約8秒分≒軌道の130°）から、幅のある帯を3本（金・白・淡ピンク）生成し、
-// それぞれ位相の違う横揺れとうねりを持たせ、後方（古い点）ほど細く・
-// 暗くして消えるようにする。加算合成で発光感を出し、帯に沿ってきらめく
-// 粒子（スパークル）を重ねる。色は頂点色で黒へフェードさせるため、
-// アルファなしの加算合成で自然に消える。
-var TRAIL_N=160, trailHist=[], trailSampleLast=-1;
+// リボン状の光の筋にする。履歴点（orbitRigローカル、50ms間隔）から、
+// 幅のある帯を3本（金・白・淡ピンク）生成し、それぞれ位相の違う横揺れと
+// うねりを持たせ、後方（古い点）ほど細く・暗くして消えるようにする。
+// 加算合成で発光感を出し、帯に沿ってきらめく粒子（スパークル）を重ねる。
+// 色は頂点色で黒へフェードさせるため、アルファなしの加算合成で自然に消える。
+// v12（修正3）: サンタが周回し続けると帯がたまって軌道と重なって見えたため、
+// 履歴を最大100点（＝約5秒分≒軌道の約82°で、半周180°を十分に下回る）へ
+// 短縮した。古い部分から消えていきながら、新しい帯がなびいて出続ける。
+var TRAIL_N=100, trailHist=[], trailSampleLast=-1;
 var trailGroup=new THREE.Group(); trailGroup.frustumCulled=false; orbitRig.add(trailGroup); // 軌跡も編隊と同じ世界空間（orbitRig）へ
 var RIBBONS=[ // swayFreq/waveFreq は履歴点1つあたりの位相進行（rad）。帯全体で数周期だけうねる穏やかな値にする
   {w:0.95, col:[1.00,0.78,0.35], swayAmp:0.55, swayFreq:0.055, waveAmp:0.20, waveFreq:0.080, phase:0.0},  // 金（主役）
@@ -1096,6 +1115,7 @@ var raycaster=new THREE.Raycaster();
 canvas.addEventListener('pointerdown',function(e){
   _tapDown={x:e.clientX,y:e.clientY,t:performance.now()}; // v11（修正7）: 中央タップ判定用に押下位置を記録する
   if(!boxTappable)return;
+  if(photoSantaActive)return; // v12（修正4）: 中央サンタ（イラスト）表示中はオーバーレイ側のBOXタップ領域が担当する（CG側レイキャストは使わない）
   var mouse=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
   raycaster.setFromCamera(mouse,(xrRunning&&xrSceneObj)?xrSceneObj.camera:camera);
   if(raycaster.intersectObjects([boxHitProxy,presentBox],true).length>0){
@@ -1336,7 +1356,14 @@ document.getElementById('replayBtn').addEventListener('click',function(){ start=
 //    のすべてを受ける。
 // 限界: 公式モジュールが配信版エンジンに含まれず、XR描画キャンバスも取得
 // できない環境では動画は残らない（その場合は取得失敗として案内する）。
+// v12（修正1）: それでも実機で動画の保存ができていないため、自動録画開始は
+// 一旦中止した（VIDEO_SUSPENDED=true）。以下のコードは再開時に備えて残す。
 // マイク許可は求めず、BGM・音声は録音しない。
+// v12（修正1）: 動画の保存が実機でできていないため、AR起動後の自動録画開始を
+// 一旦中止する。録画まわりのコードは将来の再開に備えて残し、このフラグで
+// 開始経路だけを止める（フレーム出現時・52秒の停止処理は、録画が始まって
+// いなければ無害なまま）。再開時はこのフラグを false に戻すこと。
+var VIDEO_SUSPENDED=true;
 var videoRecording=false, recStartedForRun=false, recStopDone=false;
 var videoBlobUrl=null, useXRRecorder=false;
 var videoState='none'; // none|recording|processing|ready|failed（v11・修正1: 状態表示用）
@@ -1419,6 +1446,7 @@ function startCanvasRecording(){
   }catch(e){ videoRecording=false; setRecInd(false); }
 }
 function startVideoRecording(){
+  if(VIDEO_SUSPENDED)return; // v12（修正1）: 自動録画は一旦中止
   if(videoRecording)return;
   discardVideo(); // 前回の動画が残っていたら破棄してから撮り直す
   videoState='recording';
@@ -1944,64 +1972,42 @@ photoBtnEl.addEventListener('click',function(){
 });
 
 // ============================================================
-// ---------- 写真保存後の中央サンタ＋プレゼントBOX（v10・追加指示） ----------
-// 題字は使わず、既存の santaUnit（顔＋BOX）をワールド側へ付け替えて、
-// カメラ正面・画面中央に出現させる。向きは毎フレームカメラへ合わせ直して
-// 常に正面を保ち、大きさは既存の上限計算（UNIT_HALF_H/W と画面70%）で
-// 抑える。BOXは既存の pointerdown＋当たり判定プロキシ（boxHitProxy）で
-// タップでき、HPボタンも併記する（updateMasthead 側は photoSantaActive の
-// 間は待機処理で上書きしない）。
+// ---------- 写真保存後の中央サンタ＋プレゼントBOX（v10・追加指示／v12・修正4で方式変更） ----------
+// v11までは題字用のCGユニット（santaUnit）をワールドへ付け替えて画面中央へ
+// 出していたが、実機では出現しなかった。v12ではCG方式をやめ、背景透過の
+// キャラクター画（santa-present-alpha.png、1600×1600、サンタが正面で
+// プレゼントBOXを抱えた可愛いイラスト）を使う画面固定オーバーレイ方式へ
+// 変更した。画像なので常に正面で、出現は3D側の状態に引きずられない。
+// 出現は startPhotoSanta（写真フローの全経路から、保存完了の0.5秒後に
+// 呼ばれる）で DOM を表示するだけとし、撮影・保存の成否に関わらず必ず
+// 出現させる。BOXのタップは、イラスト内のBOX位置（画像全体に対する割合
+// x 35.8〜63.8%／y 46.5〜77.0%、リボン込み）に重ねた透明領域
+// （#santaBoxTap）が受け、HPボタンも併記する。大きさはコンテナ
+// min(80vw,48vh) の正方形で、キャラクター本体（画像比 x 26.1〜80.4%／
+// y 3.8〜96.2%）は画面の縦横とも70%以内に収まる。
 // ============================================================
 var photoSantaT0=0;
-var _psCamPos=new THREE.Vector3(), _psFwd=new THREE.Vector3(), _psTarget=new THREE.Vector3(), _psDummy=new THREE.Object3D(), _psScaleV=new THREE.Vector3();
+var santaOverlayEl=document.getElementById('santaOverlay');
+var santaImgEl=document.getElementById('santaImg');
+santaImgEl.src=ASSET_BASE+'santa-present-alpha.png'; // v12（修正4）: キャラクター画は ASSET_BASE 配下に配置する
+document.getElementById('santaBoxTap').addEventListener('click',function(){ openNagasakiHP(); }); // BOXタップで長崎新聞HPへ
 function startPhotoSanta(){
-  if(photoSantaActive)return;
-  santaUnit.updateWorldMatrix(true,false);
-  santaUnit.getWorldScale(_psScaleV); flyStartScale=_psScaleV.x||1; // スケール上限計算の基準（既存変数を共用）
-  worldParent().attach(santaUnit); // ワールド姿勢を保ったままワールド側へ付け替え
-  santaFlying=true; // 題字側の applyMasthead にローカル姿勢をリセットさせない（既存フラグを共用）
-  photoSantaActive=true; photoSantaT0=performance.now(); photoPhase='中央サンタ表示中'; // v11（修正7）
-  boxHitProxy.scale.setScalar(1.5); // v11（修正7）: 中央サンタ表示中は当たり判定をさらに広げてタップを拾いやすくする
-  santaFace.visible=true; presentBox.visible=true;
-  showPhotoNotice('サンタが来ました。プレゼントBOXをタップすると長崎新聞HPへ',4000); // v11（修正7）: 出現を案内でも知らせる
+  photoSantaActive=true; photoSantaT0=performance.now(); photoPhase='中央サンタ表示中'; // v11（修正7）: 段階を状態表示で追えるようにする
+  boxTappable=true;
+  santaOverlayEl.style.display='block';
+  santaOverlayEl.classList.remove('on'); void santaOverlayEl.offsetWidth; santaOverlayEl.classList.add('on'); // ふわりと現れるアニメーション（再表示時も再生する）
+  giftHintEl.style.display='block'; hpBtnEl.style.display='block'; // HPボタンも併記して確実に移動できるようにする
+  showPhotoNotice('サンタが来ました。プレゼントBOXをタップすると長崎新聞HPへ',4000); // 出現を案内でも知らせる
 }
 function stopPhotoSanta(){
   if(!photoSantaActive)return;
-  photoSantaActive=false; boxTappable=false; photoPhase=''; // v11（修正7）
-  boxHitProxy.scale.setScalar(1);
+  photoSantaActive=false; boxTappable=false; photoPhase='';
+  santaOverlayEl.style.display='none'; santaOverlayEl.classList.remove('on');
   giftHintEl.style.display='none'; hpBtnEl.style.display='none';
-  endSantaFly(); // ユニットを題字内へ戻して姿勢リセット（santaFlying も false へ）
-  santaFace.visible=false; presentBox.visible=false;
 }
 function updatePhotoSanta(now,time){
-  if(!photoSantaActive)return;
-  var cam=activeCamera();
-  cam.getWorldPosition(_psCamPos); cam.getWorldDirection(_psFwd);
-  var p=ease(mClamp((now-photoSantaT0)/900)); // 0.9秒かけて少し遠くから中央へ寄ってくる
-  var tanV=Math.tan((cam.fov||68)*Math.PI/360), tanH=tanV*(cam.aspect||0.5);
-  // 距離の下限: ユニット全体が画面の縦横 約70% 以内に収まる距離（既存の上限計算を踏襲）
-  var need=Math.max(UNIT_HALF_H/(0.70*tanV), UNIT_HALF_W/(0.70*tanH))*flyStartScale*1.1;
-  var dist=Math.max(2.2,need);
-  var distNow=dist*(1.55-0.55*p);
-  _psTarget.copy(_psCamPos).addScaledVector(_psFwd,distNow); // 常にカメラ正面＝画面中央へ
-  santaUnit.position.copy(_psTarget);
-  santaUnit.position.y+=Math.sin(time*2.0)*0.03*p; // 寄ってきた後は小さく浮遊する
-  _psDummy.position.copy(santaUnit.position); _psDummy.up.set(0,1,0); _psDummy.lookAt(_psCamPos);
-  santaUnit.quaternion.copy(_psDummy.quaternion); // 常に正面（カメラ向き）
-  // スケール上限（画面70%）を毎フレーム守る
-  var kMax=Math.min(0.70*distNow*tanV/UNIT_HALF_H, 0.70*distNow*tanH/UNIT_HALF_W)/flyStartScale;
-  var kCap=Math.max(0.01,Math.min(1,kMax));
-  santaUnit.scale.setScalar(Math.max(0.01,flyStartScale*kCap));
-  // 顔とBOXの出現（顔は題字側と同じ 0.55→1.30 の拡大、BOXは脈動してタップを促す）
-  santaFace.visible=true;
-  santaFace.position.y=0.05+Math.sin(time*2.2)*0.04*p;
-  santaFace.scale.setScalar(Math.max(0.01,0.55+0.75*p));
-  presentBox.visible=true;
-  presentBox.rotation.y=Math.sin(time*1.6)*0.18*p;
-  presentBox.scale.setScalar(Math.max(0.01,p)*(1+Math.sin(time*4.5)*0.07*p));
-  boxTappable=p>0.6; // 既存の pointerdown 判定（boxHitProxy／presentBox）がそのまま効く
-  giftHintEl.style.display=p>0.6?'block':'none';
-  hpBtnEl.style.display=p>0.6?'block':'none'; // HPボタンも併記して確実に移動できるようにする
+  // v12（修正4）: 中央サンタは画面固定オーバーレイ（DOM）方式へ変更したため、
+  // 毎フレームの3D更新は不要。出現・消去は startPhotoSanta／stopPhotoSanta が担う。
 }
 
 function animate(){
@@ -2040,10 +2046,11 @@ mastheadPose.visible=MASTHEAD_SUSPENDED?false:(xrRunning?(mastheadTracked||mStat
 if(snowFlakes)updateSnowflakes(dt,time);
 updateSnowBalls(dt,time);
 
-// サンタ周回（v11・修正3）: 頭上を大きく、地面と平行に回り続ける。開始（8秒）
+// サンタ周回（v11・修正3／v12・修正2）: 地面と平行に回り続ける。開始（8秒）
 // 以降は消えず、雪とともに回り続ける（従来の52秒タイムラインで編隊が消える
-// 構成は廃止）。軌道は orbitRig ローカルの中心 (0,19,6)・半径11・高さ一定の
-// 円で、orbitRig の +Y は毎フレーム重力の上（gravUp）へ一致させるため、
+// 構成は廃止）。軌道は orbitRig ローカルの中心 (0,4.0,6)・半径11・高さ一定の
+// 円で、カメラ初期位置から見た仰角は約20度（目線より少し高い周回）。
+// orbitRig の +Y は毎フレーム重力の上（gravUp）へ一致させるため、
 // 軌道面は開始時点のカメラ姿勢に引きずられず、現実の地面と平行になる。
 // 姿勢は orientTeamToCamera が基底の直接構成で決め、側面が常にカメラを
 // 向く（修正4）。光の筋はそりの後方からリボン状に流す（修正2）。
@@ -2076,14 +2083,15 @@ updatePhotoSanta(now,time); // v10（追加指示）: 写真保存後の中央�
 updatePhotoFrame(now); // v10（変更2）: フォトフレームの光の粒アニメーション
 photoBtnEl.style.display=frameShown?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現（＝録画終了）後に、フレーム下辺の下へ出現させる
 // v08（修正5）: 空タイムラインの開始で自動で動画撮影を始め、終了で止める
-if(skyLocked&&start&&!recStartedForRun){ recStartedForRun=true; startVideoRecording(); }
+// v12（修正1）: 自動録画は一旦中止中のため開始しない（停止側は録画が始まっていなければ無害）
+if(!VIDEO_SUSPENDED&&skyLocked&&start&&!recStartedForRun){ recStartedForRun=true; startVideoRecording(); }
 if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoRecording(); }
 
 // UI文案は design-spec.md §5.2 の確定文に寄せる（GATHER中は文字への集中を妨げないため無表示）
 // v06: セグメンテーションが「空でない」と言っている間・空を失った間は屋外ガイドを出す。
 phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?((segFresh&&!skyGateOk)?'屋外で空に向けてください':'スマホを真上の空に向けてください'): frameShown?'📸 フレームが出ました。下の写真ボタンで撮影できます': t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
-var videoStateTxt={recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''; // v11（修正1）
+var videoStateTxt=VIDEO_SUSPENDED?'動画：中止中':({recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''); // v11（修正1）／v12（修正1）: 中止中はその旨を明示する
 var statusTxt='状態：'+(xrRunning?'ARモード':'プレビュー')+'／'+(segActive?('空 '+Math.round(skyRatio*100)+'%'):(skyLocked?'空ロック中':'空を探しています'))+'／'+(MASTHEAD_SUSPENDED?'題字：中止中':(mastheadTracked?'題字を検出':(mState==='run'?'題字デモ再生中':'題字を探しています')))+'／場面：'+phaseLabel(t)+(videoStateTxt?('／動画：'+videoStateTxt):'')+(photoPhase?('／写真：'+photoPhase):''); // v07: 現在フェーズも表示する／v10: 題字中止中はその旨を表示／v11: 動画・写真の状態も追えるようにする
 if(animate._st!==statusTxt){ animate._st=statusTxt; document.getElementById('status').textContent=statusTxt; }
 document.getElementById('holdBtns').style.display = t>=48?'flex':'none'; // HOLD 48s〜「もう一度見る」（動画は終了後に「動画を見る」が出る）
