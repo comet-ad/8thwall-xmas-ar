@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v06（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v07（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -15,6 +15,11 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #gyro{position:fixed;right:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#e63946;color:#fff}
 #mastheadBtn{position:fixed;left:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#1d4ed8;color:#fff}
 #giftHint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:10;display:none;padding:10px 16px;border-radius:999px;background:rgba(198,18,45,.92);color:#fff;font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap}
+#hpBtn{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);z-index:11;display:none;padding:12px 20px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#shotUI{position:fixed;right:12px;bottom:64px;z-index:25;display:none;background:rgba(6,12,30,.92);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:8px;text-align:center}
+#shotUI img{display:block;width:118px;height:auto;border-radius:8px}
+#shotUI p{margin:6px 0 4px;color:#fff;font-size:11px}
+#shotUI a,#shotUI button{display:inline-block;margin:2px;padding:7px 12px;border:0;border-radius:999px;background:#1d4ed8;color:#fff;font-size:12px;text-decoration:none;cursor:pointer}
 #startOverlay{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,10,28,.88);color:#fff;text-align:center;padding:24px}
 #startOverlay h1{font-size:26px;margin:0 0 10px} #startOverlay p{font-size:14px;margin:4px 0;opacity:.92}
 #startOverlay small{font-size:11px;opacity:.7;margin-top:14px;line-height:1.6}
@@ -73,6 +78,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <button id="muteBtn">🔊 BGM</button>
 <button id="mastheadBtn">題字デモ開始</button>
 <div id="giftHint">🎁 プレゼントBOXをタップすると長崎新聞HPへ</div>
+<button id="hpBtn">長崎新聞のホームページへ</button>
+<div id="shotUI"><img id="shotImg" alt="撮影した画像"><p>📸 同時表示を撮影しました</p><a id="shotSave" href="#" download="nagasaki-xmas-ar.jpg">保存</a><button id="shotClose">閉じる</button></div>
 <div id="holdBtns"><button id="replayBtn">もう一度見る</button><button id="photoBtn">写真を撮る</button></div>
 <div id="toast">ホームボタンと音量ボタンで撮影できます</div>
 <!-- 開始画面（design-spec.md §5.1 の確定文案） -->
@@ -121,7 +128,7 @@ var expStartTime=0;
 var skyLocked=false, skyLockTimer=0; // 空ロック（§5.4）
 var mastheadTargetDataList=[]; // Image Targetデータ群（fetchで先読み・v06で複数化）
 var mastheadDemoOverride=false; // ボタン発動デモをXRでも表示するための上書きフラグ（v06）
-// --- 空ゲート（v06・修正1） ---
+// --- 空ゲート（v06・修正1／v07で開始判定専用に変更） ---
 // Sky Segmentation の空マスク（onUpdate の layers.sky.texture）を小さなFBOへ
 // 描いて読み戻し、空の割合を近似する。公式に割合を返すAPIが無いための代替手段で、
 // 精度・夜空での挙動は実機未確認（限界は納品返却に明記）。
@@ -129,6 +136,7 @@ var skyRatio=-1; // 空の割合 0..1（-1=未取得）
 var skySegSeen=false, skySegLastTime=0; // マスクが一度でも読めたか／最終取得時刻(ms)
 var skySuspended=false, skyPauseStart=0, skyPausedTotal=0; // 空を失った間はタイムラインを停止
 var SKY_RATIO_ON=0.25, SKY_RATIO_OFF=0.10; // 開始／継続の閾値（ヒステリシス付き）
+var skyLockAttempt=0, skyBelowSince=0, skyGateMutedUntil=0; // v07: ゲート上書き判定／一時停止のデバウンス／再停止クールダウン
 
 function addToWorld(obj){ // XR移行後は XR シーンへ、移行前は自前シーンへ追加
   if(xrSceneObj&&xrSceneObj.scene)xrSceneObj.scene.add(obj); else scene.add(obj);
@@ -214,6 +222,7 @@ function probeSkyRatio(tex){
     var prevVp=gl.getParameter(gl.VIEWPORT);
     var prevTex=gl.getParameter(gl.TEXTURE_BINDING_2D);
     var prevActive=gl.getParameter(gl.ACTIVE_TEXTURE);
+    var prevAB=gl.getParameter(gl.ARRAY_BUFFER_BINDING); // v07: XR側の描画状態を汚さないよう保存・復元する
     gl.bindFramebuffer(gl.FRAMEBUFFER,skyProbe.fbo);
     gl.viewport(0,0,skyProbe.w,skyProbe.h);
     gl.useProgram(skyProbe.prog);
@@ -225,6 +234,8 @@ function probeSkyRatio(tex){
     gl.vertexAttribPointer(skyProbe.aPos,2,gl.FLOAT,false,0,0);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.readPixels(0,0,skyProbe.w,skyProbe.h,gl.RGBA,gl.UNSIGNED_BYTE,skyProbe.buf);
+    gl.disableVertexAttribArray(skyProbe.aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER,prevAB);
     gl.bindFramebuffer(gl.FRAMEBUFFER,prevFb);
     gl.useProgram(prevProg);
     gl.viewport(prevVp[0],prevVp[1],prevVp[2],prevVp[3]);
@@ -266,6 +277,8 @@ function registerXR8Modules(){
       // 空と判定された領域にだけ描くための土台にする（割合ゲートは skyProbe 側）。
       if(XR8.LayersController.configure){ try{ XR8.LayersController.configure({layers:{sky:{edgeSmoothness:0.6}}}); }catch(e){} }
     }
+    // v07（修正7）: 公式スクリーンショットモジュール（カメラ映像＋ARの合成JPEGを取得する）
+    if(XR8.CanvasScreenshot&&XR8.CanvasScreenshot.pipelineModule){ try{ mods.push(XR8.CanvasScreenshot.pipelineModule()); if(XR8.CanvasScreenshot.configure)XR8.CanvasScreenshot.configure({maxDimension:1280,jpgCompression:85}); }catch(e){} }
     mods.push(skyProbePipelineModule()); // v06: 空マスクの割合を読み取るプローブ
     mods.push(mastheadListenerModule()); // 題字の検出リスナー＋ポーズ追随（H2: 登録はエンジン準備完了後に行う）
     mods.push(appScenePipelineModule()); // 本シーンを XR シーンへ接続（H1）
@@ -312,14 +325,25 @@ else window.addEventListener('xrloaded',registerXR8Modules);
 scene.add(new THREE.AmbientLight(0x8899ff,0.8));
 var moonLight=new THREE.DirectionalLight(0xffffff,0.7); moonLight.position.set(-5,12,4); scene.add(moonLight);
 
+// ---------- 空アンカー skyRig（v07・修正8） ----------
+// 空の演出（月・星・編隊・軌跡・文字・下線・副題）は skyRig の子にする。
+// skyRig はカメラ初期位置 (0,0,6) を支点に X軸へ +58° 傾いており、演出の
+// 中心（編隊の周回中心・文字）が仰角約80°（ほぼ真上）に来る。ユーザーが
+// スマホを約80°上へ向けた時、周回と文字が視界の中心で動いて見える。
+// 雪と結晶は rig に入れず頭上の世界空間に配置し、真下への落下を保つ。
+var SKY_RIG_TILT=58*Math.PI/180;
+var SKY_LOCK_ELEV=1.05; // 空ロックの仰角 ≒60°（中心80°の手前で開始する）
+var skyRig=new THREE.Group(); skyRig.position.set(0,0,6); skyRig.rotation.x=SKY_RIG_TILT; scene.add(skyRig);
+function addToSky(obj){ skyRig.add(obj); }
+
 // 月と星空
 var moon=new THREE.Mesh(new THREE.SphereGeometry(1.4,24,24),new THREE.MeshBasicMaterial({color:0xfff6c9}));
-moon.position.set(-13,13,-30); scene.add(moon);
+moon.position.set(-13,13,-30); skyRig.add(moon);
 (function stars(){
 var n=400,pos=new Float32Array(n*3);
 for(var i=0;i<n;i++){pos[i*3]=(Math.random()-0.5)*120;pos[i*3+1]=Math.random()*45+3;pos[i*3+2]=-Math.random()*60-10;}
 var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.18,transparent:true,opacity:0.85})));
+skyRig.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.18,transparent:true,opacity:0.85})));
 })();
 
 // ---------- 雪（球ポリゴン 1,500個・InstancedMesh・奥行きあり・落下＋横揺れ） ----------
@@ -327,7 +351,7 @@ scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.18,
 // 1,500個×約60三角形≒9万三角形・描画1回で、スマホでも十分に処理できる規模。
 var SNOW_N=1500, snowPos=new Float32Array(SNOW_N*3), snowSpeed=[];
 for(var i=0;i<SNOW_N;i++){
-snowPos[i*3]=(Math.random()-0.5)*70; snowPos[i*3+1]=Math.random()*38-4; snowPos[i*3+2]=-Math.random()*55+8;
+snowPos[i*3]=(Math.random()-0.5)*76; snowPos[i*3+1]=6+Math.random()*38; snowPos[i*3+2]=-22+Math.random()*36; // v07（修正8）: 雪はrigに入れず、頭上の世界空間（y=6〜44）へ降らせる
 snowSpeed.push(0.7+Math.random()*1.6);
 }
 var snow=new THREE.InstancedMesh(
@@ -341,7 +365,7 @@ function updateSnowBalls(dt,time){ // 落下＋横揺れ＋量の遷移（count 
   var n=Math.max(0,Math.floor(SNOW_N*snowAmount)); snow.count=n;
   for(var i=0;i<n;i++){
     snowPos[i*3+1]-=snowSpeed[i]*dt; snowPos[i*3]+=Math.sin(time*0.8+i)*dt*0.35;
-    if(snowPos[i*3+1]<-5){snowPos[i*3+1]=34; snowPos[i*3]=(Math.random()-0.5)*70;}
+    if(snowPos[i*3+1]<1){snowPos[i*3+1]=44; snowPos[i*3]=(Math.random()-0.5)*76; snowPos[i*3+2]=-22+Math.random()*36;}
     snowBallDummy.position.set(snowPos[i*3],snowPos[i*3+1],snowPos[i*3+2]);
     snowBallDummy.updateMatrix();
     snow.setMatrixAt(i,snowBallDummy.matrix);
@@ -400,7 +424,8 @@ g.scale.setScalar(0.85);
 g.userData.parts={sleigh:sleighPart,santa:santa,reindeer:[r1,r2]}; // GLB差し替え用参照
 return g;
 }
-var santaGroup=makeSantaSleigh(); santaGroup.visible=false; scene.add(santaGroup);
+var santaGroup=makeSantaSleigh(); santaGroup.visible=false; skyRig.add(santaGroup);
+var _aimM=new THREE.Matrix4(), _aimEye=new THREE.Vector3(), _aimTgt=new THREE.Vector3(), _aimUp=new THREE.Vector3(0,1,0); // v07: rigローカルで進行方向を向かせるための作業変数
 
 // ---------- 光の軌跡（後方に残るポイント列・古いほど暗くフェード） ----------
 var TRAIL_N=360, trailPos=new Float32Array(TRAIL_N*3), trailCol=new Float32Array(TRAIL_N*3), trail=[];
@@ -408,7 +433,7 @@ var trailGeo=new THREE.BufferGeometry();
 trailGeo.setAttribute('position',new THREE.BufferAttribute(trailPos,3));
 trailGeo.setAttribute('color',new THREE.BufferAttribute(trailCol,3));
 var trailPoints=new THREE.Points(trailGeo,new THREE.PointsMaterial({size:0.38,vertexColors:true,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false}));
-trailPoints.frustumCulled=false; scene.add(trailPoints);
+trailPoints.frustumCulled=false; skyRig.add(trailPoints);
 function pushTrail(p){
 trail.unshift(p.clone()); if(trail.length>TRAIL_N)trail.pop();
 for(var i=0;i<TRAIL_N;i++){
@@ -459,21 +484,21 @@ function buildTextPoints(fontSpec){ // 文字粒子を（再）生成する。�
   }
   textGeo=new THREE.BufferGeometry(); textGeo.setAttribute('position',new THREE.BufferAttribute(textPos,3));
   textPoints=new THREE.Points(textGeo,new THREE.PointsMaterial({color:0xffd76a,size:0.40,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
-  textPoints.frustumCulled=false; addToWorld(textPoints);
+  textPoints.frustumCulled=false; addToSky(textPoints); // v07（修正8）: 文字も空アンカー（skyRig）の子にする
 }
 buildTextPoints('sans-serif'); // まず従来フォントで生成（プレビューを止めない）
 
 // ---------- フォールバック見回し（マウス/タッチ/ジャイロ） ----------
-var yaw=0,pitch=0.28,drag=false,px=0,py=0; // 初期は少し上向き＝空を見る
+var yaw=0,pitch=1.30,drag=false,px=0,py=0; // v07（修正8）: 初期は約75°上向き＝演出中心（仰角80°）付近を見る
 canvas.addEventListener('mousedown',function(e){drag=true;px=e.clientX;py=e.clientY;});
 window.addEventListener('mouseup',function(){drag=false;});
-window.addEventListener('mousemove',function(e){ if(!drag)return; yaw-=(e.clientX-px)*0.005; pitch+= (e.clientY-py)*0.005; px=e.clientX; py=e.clientY; pitch=Math.max(-0.2,Math.min(1.2,pitch));});
+window.addEventListener('mousemove',function(e){ if(!drag)return; yaw-=(e.clientX-px)*0.005; pitch+= (e.clientY-py)*0.005; px=e.clientX; py=e.clientY; pitch=Math.max(-0.2,Math.min(1.5,pitch));});
 canvas.addEventListener('touchstart',function(e){drag=true;px=e.touches[0].clientX;py=e.touches[0].clientY;},{passive:true});
-canvas.addEventListener('touchmove',function(e){ if(!drag)return; yaw-=(e.touches[0].clientX-px)*0.006; pitch+=(e.touches[0].clientY-py)*0.006; px=e.touches[0].clientX; py=e.touches[0].clientY; pitch=Math.max(-0.2,Math.min(1.2,pitch));},{passive:true});
+canvas.addEventListener('touchmove',function(e){ if(!drag)return; yaw-=(e.touches[0].clientX-px)*0.006; pitch+=(e.touches[0].clientY-py)*0.006; px=e.touches[0].clientX; py=e.touches[0].clientY; pitch=Math.max(-0.2,Math.min(1.5,pitch));},{passive:true});
 canvas.addEventListener('touchend',function(){drag=false;});
 window.addEventListener('deviceorientation',function(e){
 if(e.alpha===null)return;
-yaw=THREE.MathUtils.degToRad(e.alpha); pitch=THREE.MathUtils.degToRad(Math.max(-10,Math.min(70,(e.beta||45)-45))*0.6+0.28);
+yaw=THREE.MathUtils.degToRad(e.alpha); pitch=THREE.MathUtils.degToRad(Math.max(0,Math.min(88,((e.beta||45)-15)*1.05))); // v07（修正8）: β≒90（端末を空へ向ける）で約79°になるよう対応付け
 });
 document.getElementById('gyro').addEventListener('click',function(){
 if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
@@ -525,6 +550,8 @@ if(window.fetch){
 // mastheadGroup は CARD_H=3.6 を基準に作ってあるため、内側スケールは 1/CARD_H。
 // 題字本体はターゲット幅の中央 54.06% にあり、扉の幅比 (CARD_W/CARD_H=0.406) と一致する。
 var mastheadTracked=false;
+var mastBaseScale=1, mastGroupScaleCur=1; // v07（修正4）: 検出ポーズ由来の基準スケールと、提示用に平滑化した現在スケール
+var shotTakenThisRun=false, shotBusy=false; // v07（修正7）: 同時表示の自動撮影は1回の表示につき1枚まで
 function applyMastheadPose(d){
   if(!d||!d.position)return;
   mastheadPose.position.set(d.position.x,d.position.y,d.position.z);
@@ -534,14 +561,14 @@ function applyMastheadPose(d){
   if(typeof d.scaledHeight==='number'&&typeof d.scale==='number'&&d.scale>0) planeH=d.scaledHeight*d.scale;
   else planeH=(typeof d.scale==='number'&&d.scale>0)?d.scale:1;
   mastheadPose.scale.setScalar(1);
-  mastheadGroup.scale.setScalar(planeH*mastheadHFrac(d.name)/CARD_H);
+  mastBaseScale=planeH*mastheadHFrac(d.name)/CARD_H; // 実寸スケールは基準値として保持し、実際の拡大は updateMasthead の提示スケールで行う（v07・修正4）
   mastheadTracked=true;
 }
 function clearMastheadPose(){
   if(!mastheadTracked)return;
   mastheadTracked=false;
   mastheadPose.position.set(0,1.0,-7); mastheadPose.quaternion.identity(); mastheadPose.scale.setScalar(1);
-  mastheadGroup.scale.setScalar(1);
+  mastBaseScale=1;
 }
 function onMastheadTargetFound(detail){ // 題字を検出したらポーズへ追随させて演出開始
   mastheadDemoOverride=false; // 実検出が取れたらデモ表示より検出ポーズを優先
@@ -551,12 +578,14 @@ function onMastheadTargetFound(detail){ // 題字を検出したらポーズへ�
 function onMastheadTargetUpdated(detail){ // 追随を継続（ポーズの補正）
   applyMastheadPose(detail);
 }
-function onMastheadTargetLost(detail){ // 題字を見失ったら待機状態へ戻し、ポーズもプレビュー配置へ
+function onMastheadTargetLost(detail){ // 題字を見失った時の処理
   mastheadTracked=false;
-  if(mastheadDemoOverride&&mState==='run')return; // ボタン発動のデモ中は見失いで演出を止めない
-  if(mState!=='idle'){ mState='idle'; giftHintEl.style.display='none'; boxTappable=false; }
+  // v07（修正4）: 演出の途中で見失っても止めない。最後の検出ポーズのまま
+  // updateMasthead が完走させる（閉じて待機へ戻るまで表示も維持する）。
+  if(mState==='run')return;
+  if(mastheadDemoOverride)return; // ボタン発動のデモ表示は見失いで消さない
   mastheadPose.position.set(0,1.0,-7); mastheadPose.quaternion.identity(); mastheadPose.scale.setScalar(1);
-  mastheadGroup.scale.setScalar(1);
+  mastBaseScale=1;
 }
 // リスナーモジュールは registerXR8Modules（エンジン準備完了後）から登録する。
 // ※旧実装はスクリプト評価時点の isXR8 で判定していたため、async 読込の
@@ -659,12 +688,18 @@ function makePresentBox(){
 var presentBox=new THREE.Group(); // GLB差し替え用コンテナ（タップ判定・脈動はこのコンテナに対して行う）
 var presentBoxPrim=makePresentBox(); presentBox.add(presentBoxPrim);
 presentBox.visible=false; presentBox.position.set(0,-0.55,-0.1); mastheadGroup.add(presentBox);
+// v07（修正5）: タップ用の透明な当たり判定（BOXより大きくし、指で狙いやすくする）。
+// colorWrite:false＋opacity:0 で描画はされず、レイキャストだけが当たる。
+var boxHitProxy=new THREE.Mesh(new THREE.BoxGeometry(2.3,2.1,2.3),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}));
+boxHitProxy.position.set(0,0.1,0.3); presentBox.add(boxHitProxy);
 
 // --- 題字演出の状態機械（空ARの45秒ループとは独立に動作） ---
 // idle(扉が閉じて待機) → run 0-1.6s:扉が開く / 0.6-2.0s:顔が出る /
 // 1.6-3.0s:BOXを差し出す / 3.0-9.0s:BOX脈動・タップ待ち / 9.0-10.5s:閉じて待機へ
 var mState='idle', mStart=0, mArmed=true, mCenterSec=0, boxTappable=false, frameDt=0, mEndTime=0;
 var giftHintEl=document.getElementById('giftHint');
+var hpBtnEl=document.getElementById('hpBtn'); // v07（修正5）: BOXタップが効かない環境でも確実にHPへ行けるボタン経路
+hpBtnEl.addEventListener('click',function(){ window.open(NAGASAKI_HP_URL,'_blank'); });
 function mClamp(t){return t<0?0:t>1?1:t;}
 function startMastheadDemo(fromButton){
   if(mState!=='idle'||!experienceStarted)return; // M2: 開始画面の裏では発動しない
@@ -673,7 +708,7 @@ function startMastheadDemo(fromButton){
   if(fromButton===true&&xrRunning&&!mastheadTracked){
     mastheadDemoOverride=true;
     mastheadPose.position.set(0,1.0,-7); mastheadPose.quaternion.identity(); mastheadPose.scale.setScalar(1);
-    mastheadGroup.scale.setScalar(1);
+    mastBaseScale=1; mastGroupScaleCur=1;
   }
   mState='run'; mStart=performance.now()/1000; mArmed=false;
 }
@@ -688,17 +723,22 @@ function applyMasthead(open,faceIn,boxIn,time){
   hingeL.rotation.y=-open*1.85; // 左扉は左ヒンジで手前へ開く
   hingeR.rotation.y= open*1.85; // 右扉は右ヒンジで手前へ開く
   santaFace.visible=faceIn>0.01;
-  santaFace.position.z=-0.45+faceIn*0.95;
+  santaFace.position.z=-0.45+faceIn*1.6; // v07（修正4）: こちらへ近づく飛び出しを強める
   santaFace.position.y=0.05+(faceIn>0.9?Math.sin(time*2.2)*0.04:0); // 出たあとは小さく揺れる
-  var fs=0.55+0.45*faceIn; santaFace.scale.setScalar(Math.max(0.01,fs));
+  var fs=0.55+0.75*faceIn; santaFace.scale.setScalar(Math.max(0.01,fs)); // v07（修正4）: 出てきた顔は題字の実寸より大きく見せる
   presentBox.visible=boxIn>0.01;
-  presentBox.position.z=-0.1+boxIn*1.7;
+  presentBox.position.z=-0.1+boxIn*2.1; // v07（修正4）: BOXも手前へ大きく差し出す
   presentBox.position.y=-0.55-boxIn*0.05;
   presentBox.rotation.y=boxIn>0.9?Math.sin(time*1.6)*0.18:0;
 }
 function updateMasthead(time){
+  // v07（修正4）: 提示スケール。検出ポーズの実寸を基準に、演出中は最低でも
+  // 見やすい大きさ（カード高さ≒1.26）まで滑らかに拡大する。
+  var presTarget=(mState==='run')?Math.max(mastBaseScale,0.35):mastBaseScale;
+  mastGroupScaleCur+=(presTarget-mastGroupScaleCur)*Math.min(1,frameDt*5+0.02);
+  mastheadGroup.scale.setScalar(Math.max(0.01,mastGroupScaleCur));
   if(mState==='idle'){
-    applyMasthead(0,0,0,time); giftHintEl.style.display='none'; boxTappable=false;
+    applyMasthead(0,0,0,time); giftHintEl.style.display='none'; hpBtnEl.style.display='none'; boxTappable=false;
     // プレビュー判定: 題字カードが画面中央付近に1秒入っていたら発動。
     // 一度発動した後は、視線を外してから戻すかボタンで再発動（即時ループ防止）。
     if(!experienceStarted||xrRunning){ mCenterSec=0; return; } // M2: 開始後のみ／XR時は画像認識側が担当
@@ -713,24 +753,25 @@ function updateMasthead(time){
   var e=time-mStart;
   var open=ease(mClamp(e/1.6)), faceIn=ease(mClamp((e-0.6)/1.4)), boxIn=ease(mClamp((e-1.6)/1.4));
   if(e>=9){ var c=ease(mClamp((e-9)/1.5)); open=1-c; faceIn=1-c; boxIn=1-c; } // 閉じて待機へ
-  if(e>=10.5){ mState='idle'; mEndTime=time; giftHintEl.style.display='none'; boxTappable=false; mastheadDemoOverride=false; applyMasthead(0,0,0,time); return; }
+  if(e>=10.5){ mState='idle'; mEndTime=time; giftHintEl.style.display='none'; hpBtnEl.style.display='none'; boxTappable=false; mastheadDemoOverride=false; shotTakenThisRun=false; applyMasthead(0,0,0,time); return; } // v07: 次の同時表示に備え撮影フラグも戻す
   applyMasthead(open,faceIn,boxIn,time);
   var pulse=(e>=3&&e<9)?1+Math.sin(time*4.5)*0.07:1; // BOXがゆっくり脈動してタップを促す
   if(boxIn>0.01) presentBox.scale.setScalar(Math.max(0.01,boxIn)*pulse);
   boxTappable=(e>=2.2&&e<9.5);
   giftHintEl.style.display=(e>=2.6&&e<9)?'block':'none';
+  hpBtnEl.style.display=(e>=2.6&&e<10.5)?'block':'none'; // v07（修正5）: BOX提示中はHPボタンを常時出す
 }
 
-// --- プレゼントBOXのタップ判定（Raycaster／ドラッグと区別する） ---
-var raycaster=new THREE.Raycaster(), tapDown=null;
-canvas.addEventListener('pointerdown',function(e){ tapDown={x:e.clientX,y:e.clientY,t:performance.now()}; });
-canvas.addEventListener('pointerup',function(e){
-  if(!tapDown)return;
-  var dx=e.clientX-tapDown.x, dy=e.clientY-tapDown.y, dtMs=performance.now()-tapDown.t; tapDown=null;
-  if(dx*dx+dy*dy>144||dtMs>500||!boxTappable)return; // 動いた/長押しはタップとみなさない
+// --- プレゼントBOXのタップ判定（v07・修正5で作り直し） ---
+// pointerup はXR側のタッチ処理に飲まれて届かないことがあるため、pointerdown で
+// 即座に判定する。当たり判定はBOX本体に加え、透明な大型プロキシ（boxHitProxy）を
+// 対象に含めて指で狙いやすくする。加えてHPボタン（hpBtn）でも移動できる二重化。
+var raycaster=new THREE.Raycaster();
+canvas.addEventListener('pointerdown',function(e){
+  if(!boxTappable)return;
   var mouse=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
   raycaster.setFromCamera(mouse,(xrRunning&&xrSceneObj)?xrSceneObj.camera:camera);
-  if(raycaster.intersectObject(presentBox,true).length>0){
+  if(raycaster.intersectObjects([boxHitProxy,presentBox],true).length>0){
     window.open(NAGASAKI_HP_URL,'_blank'); // 長崎新聞HPを新規タブで開く
   }
 });
@@ -773,7 +814,7 @@ loadModel('sleigh',function(src){
 loadModel('santa',function(src){
   var slot=santaGroup.userData.parts.santa;
   var m=fitModel(src,1.5); m.position.copy(slot.position); santaGroup.add(m); slot.visible=false;
-  var face=fitModel(src.clone(true),1.7); santaFace.add(face); santaFacePrim.visible=false; // 題字から顔を出す側も同じモデルで差し替え
+  var face=fitModel(src.clone(true),1.7); face.rotation.y=-Math.PI/2; santaFace.add(face); santaFacePrim.visible=false; // 題字から顔を出す側も同じモデルで差し替え／v07（修正3）: GLBサンタの正面(+X)を題字の正面(+Z＝カメラ側)へ向ける
 });
 // プレゼントBOX（題字演出側）: コンテナの中身だけ差し替え、タップ判定・脈動はコンテナ側で従来どおり
 loadModel('presentBox',function(src){
@@ -795,7 +836,7 @@ loadModel('snowflake',function(src){
   if(!mesh){ modelStatus.snowflake='fallback'; return; }
   var N=40; snowFlakes=new THREE.InstancedMesh(mesh.geometry,mesh.material,N); // M4: 見せ雪は少量（主役は球ポリゴンの雪）
   snowFlakes.frustumCulled=false; snowFlakes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  for(var i=0;i<N;i++)snowFlakeData.push({x:(Math.random()-0.5)*60,y:Math.random()*36-4,z:-Math.random()*45+6,rot:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*1.4,speed:0.6+Math.random()*1.1,size:0.30+Math.random()*0.55,ph:Math.random()*6.28});
+  for(var i=0;i<N;i++)snowFlakeData.push({x:(Math.random()-0.5)*70,y:8+Math.random()*34,z:-20+Math.random()*32,rot:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*1.4,speed:0.6+Math.random()*1.1,size:0.30+Math.random()*0.55,ph:Math.random()*6.28}); // v07（修正8）: 結晶も頭上の空間へ降らせる
   addToWorld(snowFlakes); // M4: 球雪は消さず常時併用する（結晶は近景の見せ雪レイヤー）
 });
 var snowDummy=new THREE.Object3D();
@@ -804,7 +845,7 @@ function updateSnowflakes(dt,time){
   for(var i=0;i<n;i++){
     var f=snowFlakeData[i];
     f.y-=f.speed*dt; f.x+=Math.sin(time*0.8+f.ph)*dt*0.35; f.rot+=f.spin*dt;
-    if(f.y<-5){ f.y=34; f.x=(Math.random()-0.5)*60; }
+    if(f.y<2){ f.y=42; f.x=(Math.random()-0.5)*70; }
     snowDummy.position.set(f.x,f.y,f.z); snowDummy.rotation.set(f.rot,f.rot*0.7,f.ph);
     snowDummy.scale.setScalar(f.size); snowDummy.updateMatrix();
     snowFlakes.setMatrixAt(i,snowDummy.matrix);
@@ -814,7 +855,7 @@ function updateSnowflakes(dt,time){
 
 // ---------- アンダーラインと副題「Merry Christmas」（design-spec.md §3.4） ----------
 var underline=new THREE.Mesh(new THREE.BoxGeometry(16.4,0.14,0.14),new THREE.MeshBasicMaterial({color:0xffc95e,transparent:true,opacity:0,fog:false}));
-underline.position.set(0,5.1,-22); scene.add(underline); // 文字（中心y=7・高さ≒1.7）の直下、幅も可視範囲に合わせた
+underline.position.set(0,7.1,-22); skyRig.add(underline); // 文字（中心y=9・高さ≒1.7）の直下、幅も可視範囲に合わせた
 var subtitleCanvas=document.createElement('canvas'); subtitleCanvas.width=1024; subtitleCanvas.height=128;
 var subtitleTex=new THREE.CanvasTexture(subtitleCanvas);
 function drawSubtitle(fontSpec){ // v06（修正3）: 副題の書体を差し替え可能にした
@@ -836,7 +877,7 @@ if(document.fonts&&document.fonts.load){
   }).catch(function(){ /* フォールバックのまま継続 */ });
 }
 var subtitle=new THREE.Mesh(new THREE.PlaneGeometry(13,1.6),new THREE.MeshBasicMaterial({map:subtitleTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
-subtitle.position.set(0,3.55,-22); scene.add(subtitle);
+subtitle.position.set(0,5.55,-22); skyRig.add(subtitle);
 
 // ---------- タイムライン（design-spec.md §1 に寄せた52秒＋LOOP_WAIT） ----------
 // INTRO 0-2.5 / SNOW_BUILD 2.5-8 / FIRST_PASS 8-14 / RETURN_PASS 14-20 /
@@ -847,6 +888,13 @@ function ease(t){return t<0?t=0:t>1?t=1:t*t*(3-2*t);}
 function easeInOutCubic(t){t=t<0?0:t>1?1:t; return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
 function snowAmountFor(t){ // §4.2: INTRO 15% → SNOW_BUILDで100% → HOLD以降 60%
   if(t<2.5)return 0.15; if(t<8)return 0.15+0.85*(t-2.5)/5.5; if(t<40)return 1; return 0.6;
+}
+function phaseLabel(t){ // v07（修正1・2）: 状態表示用の現在フェーズ名（止まった場合にユーザーが報告できるように）
+  if(!experienceStarted)return '開始待ち';
+  if(!skyLocked)return '空を探しています';
+  if(skySuspended)return '一時停止中';
+  if(t<2.5)return 'まもなく開始'; if(t<8)return '雪'; if(t<14)return '往復'; if(t<20)return '往復（戻り）';
+  if(t<30)return '周回'; if(t<36)return '文字形成'; if(t<40)return '仕上げ'; if(t<52)return '保持'; return '終了';
 }
 // ---------- BGM（優しいオルゴール調・52秒前後・ループ可） ----------
 // スマホブラウザは自動再生不可のため、「ARをはじめる」タップを起点に再生する。
@@ -881,43 +929,80 @@ document.getElementById('startBtn').addEventListener('click',function(){
   }
   // タイムラインの開始（start）は空ロック成立時に animate 側で設定する（M1/§5.4）
 });
-document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); skyPausedTotal=0; skySuspended=false; }); // もう一度見る（v06: 空ゲートの停止累計もリセット）
-document.getElementById('photoBtn').addEventListener('click',function(){
+document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); skyPausedTotal=0; skySuspended=false; skyBelowSince=0; skyGateMutedUntil=0; }); // もう一度見る（v07: 空ゲートの停止累計・デバウンスもリセット）
+// ---------- スクリーンショット（v07・修正7） ----------
+// XR時は公式 XR8.CanvasScreenshot（カメラ映像＋ARの合成JPEG）を使う。
+// プレビュー時は自前キャンバスをその場で描画して読み取る（カメラ映像は無い）。
+// 公式モジュールが無い／失敗したXR環境では合成画像を取得できないため、
+// ハードウェア撮影の案内（トースト）に切り替える（限界は返却に明記）。
+function showShotThumb(dataUrl){
+  document.getElementById('shotImg').src=dataUrl;
+  document.getElementById('shotSave').href=dataUrl;
+  document.getElementById('shotUI').style.display='block';
+}
+function captureFallbackShot(){
+  shotBusy=false;
+  if(!xrRunning){ try{ renderer.render(scene,camera); showShotThumb(canvas.toDataURL('image/jpeg',0.85)); }catch(e){} return; }
   var toast=document.getElementById('toast'); toast.style.display='block';
   setTimeout(function(){toast.style.display='none';},2500);
-});
+}
+function captureScreenshot(){
+  if(shotBusy)return; shotBusy=true;
+  if(xrRunning&&isXR8&&window.XR8&&window.XR8.CanvasScreenshot&&window.XR8.CanvasScreenshot.takeScreenshot){
+    try{
+      window.XR8.CanvasScreenshot.takeScreenshot().then(function(data){ shotBusy=false; showShotThumb('data:image/jpeg;base64,'+data); },function(){ captureFallbackShot(); });
+      return;
+    }catch(e){ /* フォールバックへ */ }
+  }
+  captureFallbackShot();
+}
+document.getElementById('shotClose').addEventListener('click',function(){ document.getElementById('shotUI').style.display='none'; });
+document.getElementById('photoBtn').addEventListener('click',function(){ captureScreenshot(); }); // 「写真を撮る」も同じ撮影経路を使う
 function animate(){
 requestAnimationFrame(animate);
 var now=performance.now(), dt=Math.min(0.05,(now-(animate._p||now))/1000); animate._p=now;
 var time=now/1000;
-// 空ロック（M1/§5.4）: 仰角+25°以上を0.8秒連続で成立とし、その瞬間をタイムラインの0秒とする。
-// XR時はXRカメラの姿勢、プレビュー時はドラッグ／ジャイロの pitch を使う。
-// 6秒以内に条件を満たさない場合は現在姿勢で強制ロックし、体験を止めない（§0.1フォールバック）。
-// v06（修正1）: XR時は Sky Segmentation の空の割合を優先する。セグメンテーションが
-// 有効な間は「空が十分に映っている」こともロック条件に加え、強制ロックは使わない
-// （室内の天井で誤って開始しないため）。割合が取れない環境では従来の仰角のみ。
-var segActive=xrRunning&&skySegSeen&&(now-skySegLastTime<3000)&&skyRatio>=0;
-var skyOk=!segActive||skyRatio>=SKY_RATIO_ON;
+// 空ロック（M1/§5.4 改・v07）: タイムラインの0秒は空ロック成立時。
+// v07（修正1・2・6・8）: ゲート（空の割合）は開始判定にだけ使う。開始後は
+// 割合が取れなくても時計を止めず、一時停止は「空が明確に消えた状態が1.5秒
+// 続いた時」だけに入り、最長4秒で自動再開する（再開後は20秒間 再停止しない）。
+// これにより、プローブの読み値が張り付く端末でも雪・周回・文字が
+// 止まりっぱなしにならない。ロック仰角は演出中心80°に合わせ60°へ引き上げ、
+// 題字が検出されている場合も開始を許可する（修正6）。
+var segFresh=xrRunning&&skySegSeen&&(now-skySegLastTime<3000)&&skyRatio>=0;
+var segActive=segFresh; // 状態表示の従来参照との互換
+var skyGateOk=!segFresh||skyRatio>=SKY_RATIO_ON;
 if(experienceStarted&&!skyLocked){
   var elev;
   if(xrRunning&&xrSceneObj){ var fwd=new THREE.Vector3(0,0,-1).applyQuaternion(xrSceneObj.camera.quaternion); elev=Math.asin(Math.max(-1,Math.min(1,fwd.y))); }
   else elev=pitch;
-  var forced=!segActive&&(now-expStartTime>6000);
-  if((elev>=0.436&&skyOk)||forced){ skyLockTimer+=dt; if(skyLockTimer>=0.8||forced){ skyLocked=true; start=now; skyPausedTotal=0; skySuspended=false; } }
+  var pointingUp=elev>=SKY_LOCK_ELEV;
+  if(pointingUp)skyLockAttempt+=dt; else skyLockAttempt=0;
+  var forced=false;
+  if(!segFresh&&(now-expStartTime>6000))forced=true; // 割合が取れない環境は6秒で強制開始（従来どおり体験を止めない）
+  if(segFresh&&skyLockAttempt>=10)forced=true; // ゲートが10秒阻み続けたらプローブ異常とみなして開始する
+  if(mastheadTracked)forced=true; // v07（修正6）: 題字が検出されていれば、空の演出も開始する
+  if(forced){ skyLocked=true; start=now; skyPausedTotal=0; skySuspended=false; skyBelowSince=0; }
+  else if(pointingUp&&skyGateOk){ skyLockTimer+=dt; if(skyLockTimer>=0.8){ skyLocked=true; start=now; skyPausedTotal=0; skySuspended=false; skyBelowSince=0; } }
   else skyLockTimer=0;
 }
-// v06: ロック後に空を失ったらタイムラインを一時停止し、コンテンツを隠す。
-// 空が戻れば停止していた分を差し引いて再開する。題字演出は屋内用途のため対象外。
-if(skyLocked&&segActive){
-  if(skyRatio<SKY_RATIO_OFF){ if(!skySuspended){ skySuspended=true; skyPauseStart=now; } }
-  else if(skyRatio>=SKY_RATIO_ON&&skySuspended){ skySuspended=false; skyPausedTotal+=now-skyPauseStart; }
+// 一時停止は「明確に空が消えた」時だけ（デバウンス＋上限付き）
+if(skyLocked&&segFresh&&now>=skyGateMutedUntil){
+  if(skyRatio<SKY_RATIO_OFF){ if(!skyBelowSince)skyBelowSince=now; } else skyBelowSince=0;
+  if(skyBelowSince&&!skySuspended&&now-skyBelowSince>=1500){ skySuspended=true; skyPauseStart=now; }
+} else skyBelowSince=0;
+if(skySuspended){
+  var resumeSky=false;
+  if(!segFresh)resumeSky=true; // 割合が取れなくなったら止め続けない
+  else if(skyRatio>=SKY_RATIO_ON)resumeSky=true; // 空が戻った
+  else if(now-skyPauseStart>=4000)resumeSky=true; // 上限4秒で自動再開
+  if(resumeSky){ var pausedDur=now-skyPauseStart; skySuspended=false; skyPausedTotal+=pausedDur; skyBelowSince=0; if(pausedDur>=4000)skyGateMutedUntil=now+20000; }
 }
-if(skyLocked&&!segActive&&skySuspended){ skySuspended=false; skyPausedTotal+=now-skyPauseStart; } // セグメンテーションが止まったら凍結したままにしない
 var t=(skyLocked&&start)?Math.max(0,(now-start-skyPausedTotal-(skySuspended?now-skyPauseStart:0))/1000):0;
 frameDt=dt; // 題字演出の中央判定用フレーム時間
 snowAmount=snowAmountFor(Math.min(t,TIMELINE));
-snow.visible=skyLocked&&!skySuspended; if(snowFlakes)snowFlakes.visible=skyLocked&&!skySuspended; // M1: ロック前は雪を出さない／v06: 空を失った間も出さない
-mastheadPose.visible=xrRunning?(mastheadTracked||(mastheadDemoOverride&&mState==='run')):experienceStarted; // 題字は開始後のみ（M2）。XR時は検出中かボタン発動デモ中だけ表示（H2／v06）
+snow.visible=skyLocked; if(snowFlakes)snowFlakes.visible=skyLocked; // M1: ロック前は雪を出さない／v07: 開始後は一時停止中も雪を消さない（止まるのは時計だけ）
+mastheadPose.visible=xrRunning?(mastheadTracked||mState==='run'):experienceStarted; // 題字は開始後のみ（M2）。XR時は検出中か演出中だけ表示（H2／v07: 見失っても演出中は表示を維持）
 
 // 雪の落下（球ポリゴンが主役で常時更新。結晶GLBがあれば見せ雪として重ねる＝M4）
 if(snowFlakes)updateSnowflakes(dt,time);
@@ -925,25 +1010,28 @@ updateSnowBalls(dt,time);
 
 // サンタ飛行（楕円軌道・進行方向を向く）FIRST_PASS〜UNDERLINEの間だけ飛行
 var flying=t>=8&&t<40;
-santaGroup.visible=flying&&!skySuspended; // v06: 空を失った間は隠す
+santaGroup.visible=flying; // v07: 一時停止中も隠さない（tが凍るため静止して見えるだけ）
 if(flying){
 var a=(t-8)*0.32, cx=Math.cos(a)*13, cz=-16+Math.sin(a)*5.5, cy=8+Math.sin(a*2)*1.1;
 var nx=Math.cos(a+0.05)*13, nz=-16+Math.sin(a+0.05)*5.5, ny=8+Math.sin((a+0.05)*2)*1.1;
 santaGroup.position.set(cx,cy,cz);
-santaGroup.lookAt(nx,ny,nz);
+// v07（修正8）: santaGroup は skyRig の子なので、ワールド空間APIの lookAt は
+// 使わず、rigローカル空間で次の軌道点を向かせる（Matrix4.lookAt で直接計算）。
+_aimTgt.set(nx,ny,nz); _aimEye.set(cx,cy,cz); _aimM.lookAt(_aimTgt,_aimEye,_aimUp);
+santaGroup.quaternion.setFromRotationMatrix(_aimM);
 santaGroup.rotateY(-Math.PI/2); // モデル前方(+X)を進行方向へ合わせる
 santaGroup.rotateZ(Math.sin(a*2)*0.08); // 軽いバンク
 if(Math.floor(time*30)!==animate._lastTrail){ animate._lastTrail=Math.floor(time*30); pushTrail(new THREE.Vector3(cx-1.5,cy-0.3,cz));}
 } else { trail.length=0;}
-trailPoints.visible=flying&&!skySuspended; // 非飛行時は軌跡を隠し、ループ境界で残像を残さない／v06: 空喪失時も隠す
+trailPoints.visible=flying; // 非飛行時は軌跡を隠し、ループ境界で残像を残さない
 
 // 文字形成 GATHER 30-36s（easeInOutCubicで集約・§1/§3.3）→ HOLD/LOOP_WAITは保持してきらめく
 var form=easeInOutCubic((t-30)/4.5), hold=(t>=36);
-textPoints.material.opacity = (t<30||skySuspended)?0: Math.min(1,form+0.15); // v06: 空喪失時は文字も隠す
+textPoints.material.opacity = (t<30)?0: Math.min(1,form+0.15);
 if(t>=30){
 for(var k=0;k<TEXT_N;k++){
 textPos[k*3] =textStart[k][0]+(targets[k][0]-textStart[k][0])*form;
-textPos[k*3+1]=textStart[k][1]+(targets[k][1]+7-textStart[k][1])*form + (hold?Math.sin(time*2+k)*0.03:0);
+textPos[k*3+1]=textStart[k][1]+(targets[k][1]+9-textStart[k][1])*form + (hold?Math.sin(time*2+k)*0.03:0); // v07（修正8）: 文字中心を rig ローカル y=9 へ（仰角80°の中心に合わせる）
 textPos[k*3+2]=textStart[k][2]+(targets[k][2]-textStart[k][2])*form;
 }
 textGeo.attributes.position.needsUpdate=true;
@@ -951,15 +1039,17 @@ textPoints.material.size=0.40+ (hold?Math.sin(time*3)*0.06:0);
 }
 
 // UNDERLINE 36-40s: アンダーラインと副題がフェードイン（§3.4）
-var u=mClamp((t-36)/3); underline.material.opacity=skySuspended?0:u*0.95; subtitle.material.opacity=skySuspended?0:u*0.85;
+var u=mClamp((t-36)/3); underline.material.opacity=u*0.95; subtitle.material.opacity=u*0.85;
 
 updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新
+// v07（修正7）: 同時表示（空の演出が進行中＋題字サンタの飛び出し）が成立したら自動で1枚だけ撮影する
+if(!shotTakenThisRun&&mState==='run'&&skyLocked&&t>=2.5&&t<52){ shotTakenThisRun=true; captureScreenshot(); }
 
 // UI文案は design-spec.md §5.2 の確定文に寄せる（GATHER中は文字への集中を妨げないため無表示）
 // v06: セグメンテーションが「空でない」と言っている間・空を失った間は屋外ガイドを出す。
-phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : skySuspended?'屋外で空に向けてください' : !skyLocked?((segActive&&!skyOk)?'屋外で空に向けてください':'スマホを空に向けてください'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
+phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : skySuspended?'屋外で空に向けてください' : !skyLocked?((segFresh&&!skyGateOk)?'屋外で空に向けてください':'スマホを真上の空に向けてください'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
-var statusTxt='状態：'+(xrRunning?'ARモード':'プレビュー')+'／'+(segActive?('空 '+Math.round(skyRatio*100)+'%'):(skyLocked?'空ロック中':'空を探しています'))+'／'+(mastheadTracked?'題字を検出':(mState==='run'?'題字デモ再生中':'題字を探しています'));
+var statusTxt='状態：'+(xrRunning?'ARモード':'プレビュー')+'／'+(segActive?('空 '+Math.round(skyRatio*100)+'%'):(skyLocked?'空ロック中':'空を探しています'))+'／'+(mastheadTracked?'題字を検出':(mState==='run'?'題字デモ再生中':'題字を探しています'))+'／場面：'+phaseLabel(t); // v07: 現在フェーズも表示する
 if(animate._st!==statusTxt){ animate._st=statusTxt; document.getElementById('status').textContent=statusTxt; }
 document.getElementById('holdBtns').style.display = t>=48?'flex':'none'; // HOLD 48s〜「もう一度見る／写真を撮る」
 
