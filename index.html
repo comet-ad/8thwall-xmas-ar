@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v50（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v51（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -620,7 +620,7 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
   nightSkyMesh.visible=s>0.01;
 }
 
-// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v50） ----------
+// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v51） ----------
 // チャッピー更新版の GLB アニメーション（snow-jewel-c-finale-ar.glb、
 // 同名差し替え。55.417秒・クリップ名「Snow Jewel C Finale AR」・
 // 5,011トラック）を、Cコース選択時だけ読み込んで再生する。旧版
@@ -665,25 +665,22 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 // ・ヒーローのトナカイは (-1.51, -4.29) に冒頭から立つ（ヒーロー
 // から約2.1）。森のトナカイは各木から 1.75 以内のそばに立つ。
 // ・モデルの正面は -Z（サンタ出現方向・ヒーロー・着地点はすべて
-// -Z 側）。v47 では起動時の端末の水平方位へモデルの正面を合わせる
-// （anchorSnowJewelRig が開始時の視線の水平成分を _sjHeading に
-// 保持し、alignSnowJewelRigToGravity がその方位で基底を作る）。
-// チャッピーの注意「8th Wall ではモデルの正面を起動時の端末の
-// 水平方位に合わせる必要がある」への対応。
+// -Z 側）。リグの方位は固定基底（_rigA 参照）で、起動時の端末の
+// 水平方位へは合わせない（v47 で入れた方位合わせは v51 で廃止し、
+// v43 までの形へ戻した）。
 // ・サンタの軌道は中心基準の螺旋（出現 (0,49,-50) → 着地
 // (1.41,-3.82)）。光の帯（456個）と粒子（456個）は軌道沿いの
 // 静止配置＋小さな揺らぎ（実測で base から最大 0.88）で、帯は
 // スケールトラックのみ、粒子の位置トラックは局所オフセット。
 //
-// （v44〜v46 の決定を引き継ぎ）
+// （開始位置の設定は v51 で初期＝v42/v43 の形へすべて戻した）
 // 開始（空ロック成立）の瞬間のカメラ位置から重力の上（gravUp）の
 // 逆方向へ目線高さ 1.4 を引いた点を「ユーザーの足元」とし、そこへ
-// リグ原点をアンカーする。雪原の上面は model.position.y=
-// -SNOW_JEWEL_TOP+SNOW_JEWEL_LIFT/SNOW_JEWEL_SCALE で地面から
-// +3.0m（SNOW_JEWEL_LIFT、v46）に置く。起動の原点は開始時の視線の
-// 水平方向へ SNOW_JEWEL_BACK（10m）平行移動させて後退させる（v44）。
-// リグの +Y は毎フレーム gravUp へ一致させ、方位は開始時に保持した
-// _sjHeading を使い続ける（ユーザーが振り返っても舞台は動かない）。
+// リグ原点をアンカーする（平行移動なし）。雪原の上面は
+// model.position.y=-0.69 でリグ原点（地面）とほぼ一致させる。
+// リグの +Y は毎フレーム gravUp へ一致させ、方位は固定基底
+// （_rigA=(0,0,-1) 参照）のまま（ユーザーが振り返っても舞台は
+// 動かない）。
 // 手振りが終わるアニメーション終了時点で、既存のホワイトアウト
 // （0.30秒）→ホワイトイン（0.90秒）でフレーム（03_snow_jewel.png）
 // を出す（showSnowFrame／frameSnowSeq）。「終了後3秒保持」は
@@ -691,44 +688,23 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 var SNOW_JEWEL_FILE='snow-jewel-c-finale-ar.glb';
 var SNOW_JEWEL_HOLD_MS=0; // v43: アニメーション終了時点でホワイトアウトへつなぐ（保持時間0を据え置き）
 var SNOW_JEWEL_EYE=1.4; // 足元アンカーに使う想定の目線高さ（カメラ位置から gravUp 逆方向へ引く量）v35から維持
-var SNOW_JEWEL_EYE_LIFT=15.0; // v50: ユーザー指示で目線の位置を15m上げる（アンカーの引き下げ量から差し引く）
-var SNOW_JEWEL_TOP=0.68732; // v47: 雪原上面のモデル空間での高さ（実測・新GLBでも同一）。読み込み時に model.position.y=-SNOW_JEWEL_TOP+SNOW_JEWEL_LIFT/SNOW_JEWEL_SCALE として上面を地面+3.0mへ置く
-var SNOW_JEWEL_BACK=10; // v44: 起動の原点の後退量（m）。開始時の視線の水平方向へリグを前方へずらす量（原点を後ろへ下げることと等価）
-var SNOW_JEWEL_LIFT=3.0; // v46: 雪原の上面を地面から持ち上げる量（ワールドm）。model.position.y へはリグスケールで割ってモデル単位へ換算する
+// v51: SNOW_JEWEL_EYE_LIFT（v50）／SNOW_JEWEL_BACK（v44）／SNOW_JEWEL_TOP・SNOW_JEWEL_LIFT（v44〜v46）は、開始位置の初期化に伴い廃止・除去した
 var SNOW_JEWEL_SCALE=0.5661; // v47: リグ一様スケール（木の頂点の最大 8.833→5m: 5/8.833≒0.5661。新GLBでも実測で同一値のため据え置き）
 var snowJewelState='idle'; // idle|loading|ready|playing|done|failed
 var snowJewelRig=new THREE.Group(); snowJewelRig.visible=false; snowJewelRig.scale.setScalar(SNOW_JEWEL_SCALE); scene.add(snowJewelRig); // XR移行時は onStart で他リグと一緒に XR シーンへ移る／v43: 一様スケール 0.5661 をリグへ適用（アニメーションはモデル側で再生されるため動きと整合する）
 var snowJewelMixer=null, snowJewelAction=null, snowJewelClipDur=55.42; // v47: 新クリップ長 55.417秒
 var snowJewelRunStarted=false, snowJewelFrameFired=false, snowJewelFinishAt=0; // snowJewelFinishAt: アニメーション終了を検出した時刻（performance.now()・ミリ秒）
-var _sjX=new THREE.Vector3(), _sjZ=new THREE.Vector3(), _sjM=new THREE.Matrix4(), _sjCamPos=new THREE.Vector3(), _sjFwd=new THREE.Vector3();
-var _sjHeading=new THREE.Vector3(0,0,-1), _sjHasHeading=false; // v47: 起動時に保持する端末の水平方位（モデルの正面 -Z の向き先）
-function alignSnowJewelRigToGravity(){ // snowJewelRig の +Y を重力の上へ一致させ、方位は起動時の水平方位（_sjHeading）へ固定する（v47）
-  if(_sjHasHeading){
-    // ローカル +Z は正面（-Z＝端末の向き）の逆、X は up × Z で作る
-    // （F=(0,0,-1)・gravUp=(0,1,0) のとき従来基底と一致する）。
-    _sjZ.copy(_sjHeading).multiplyScalar(-1);
-    _sjX.crossVectors(gravUp,_sjZ);
-    if(_sjX.lengthSq()<1e-6)_sjX.set(1,0,0); else _sjX.normalize();
-    _sjZ.crossVectors(_sjX,gravUp);
-  }else{
-    _sjX.crossVectors(_rigA,gravUp);
-    if(_sjX.lengthSq()<1e-6)_sjX.set(1,0,0); else _sjX.normalize();
-    _sjZ.crossVectors(_sjX,gravUp);
-  }
+var _sjX=new THREE.Vector3(), _sjZ=new THREE.Vector3(), _sjM=new THREE.Matrix4(), _sjCamPos=new THREE.Vector3();
+function alignSnowJewelRigToGravity(){ // snowJewelRig の +Y を重力の上へ一致させる（方位は固定基底 _rigA 参照。v51: v47 の方位合わせ分岐を廃止し v43 の形へ）
+  _sjX.crossVectors(_rigA,gravUp);
+  if(_sjX.lengthSq()<1e-6)_sjX.set(1,0,0); else _sjX.normalize();
+  _sjZ.crossVectors(_sjX,gravUp);
   _sjM.makeBasis(_sjX,gravUp,_sjZ);
   snowJewelRig.quaternion.setFromRotationMatrix(_sjM);
 }
-function anchorSnowJewelRig(){ // 開始時点のカメラ位置の足元へリグを置き、視線の水平方向へ 10m ずらす（v44）。v47: その水平方向をモデルの正面の向きとして保持する
+function anchorSnowJewelRig(){ // 開始時点のカメラ位置の足元へリグを置く（v51: v44 の後退10m・v47 の方位保持・v50 の目線+15m をすべて廃止し、初期＝v42/v43 の形へ）
   activeCamera().getWorldPosition(_sjCamPos);
-  snowJewelRig.position.copy(_sjCamPos).addScaledVector(gravUp,-(SNOW_JEWEL_EYE-SNOW_JEWEL_EYE_LIFT)); // v50: 目線の位置を15m上げたアンカー
-  // v44: 起動の原点を後ろへ 10m 後退させる（＝フィールド全体を開始時の
-  // 視線の水平方向へ 10m 前方へずらす）。視線が真上を向いていて水平成分が
-  // 定まらない場合はずらさない。
-  // v47: ずらす方向（＝ユーザーの正面）を _sjHeading に保持し、リグの
-  // ローカル -Z（モデルの正面＝サンタ出現方向）をその方位へ一致させる。
-  activeCamera().getWorldDirection(_sjFwd);
-  _sjFwd.addScaledVector(gravUp,-_sjFwd.dot(gravUp)); // 水平成分だけを取り出す
-  if(_sjFwd.lengthSq()>1e-6){ _sjFwd.normalize(); snowJewelRig.position.addScaledVector(_sjFwd,SNOW_JEWEL_BACK); _sjHeading.copy(_sjFwd); _sjHasHeading=true; }
+  snowJewelRig.position.copy(_sjCamPos).addScaledVector(gravUp,-SNOW_JEWEL_EYE);
   alignSnowJewelRigToGravity();
 }
 // ---------- v47: Snow Jewel C Finale のフィールド拡大（中心10mは雪原のみ） ----------
@@ -921,7 +897,7 @@ function loadSnowJewel(){ // Cコース選択時にだけ呼ぶ（初期表示�
           if(!clip){ snowJewelState='failed'; return; }
           expandSnowJewelField(model,clip); // v47: 森と登場要素の配置を放射拡大する（木の高さ・形は変えない。寸法はリグの一様スケール 0.5661 が決める）
           // v43: 新しいGLBにもノード単位の追加スケールはかけない（旧版の雪原XZ×0.8は適用しない）。
-          model.position.y=-0.69+15.0/SNOW_JEWEL_SCALE; // v49: ユーザー指示で初期配置（v48）からワールド換算で15m上げる
+          model.position.y=-0.69; // v51: 初期（v42/v43）の配置へ戻す。雪原上面（+0.68732）がリグ原点（地面）とほぼ一致する
           snowJewelRig.add(model);
           snowJewelMixer=new THREE.AnimationMixer(model);
           snowJewelClipDur=clip.duration||17;
