@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v37.1（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v37.2（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -638,7 +638,7 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 //  ・トナカイ登場点 (-4.65, -6.22)＝中心から約7.8、サンタ登場点 (4.57, -6.08)
 //    ＝中心から約7.6。エネルギーボール相当の要素は無く、クライマックスは星。
 // 【寸法（v37・ユーザー指定）】木の高さが 20m になるよう、リグ全体へ一様
-// スケール 20/8.643≒2.314 をかける。旧版の 0.625 や雪原・吹きだまりへの
+// スケール 5/8.643≒0.5785 をかける。旧版の 0.625 や雪原・吹きだまりへの
 // 追加スケール（XZ×0.8）は新しいGLBには適用しない（今回の指定は木20mのみ）。
 // 適用後: トウヒ最大高 20.0m、雪原は ±92.6m（185×185m）、ヒーローツリーは
 // 中心から約12.3m・星は雪原上面から約12.4m、トナカイ登場点は約18.0m、
@@ -655,9 +655,9 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 var SNOW_JEWEL_FILE='snow-jewel-christmas-ar.glb';
 var SNOW_JEWEL_HOLD_MS=3000; // v37: アニメーション終了後に最終シーンを保持する時間（ミリ秒・ユーザー指定「終了後3秒してからホワイトアウト」）
 var SNOW_JEWEL_EYE=1.4; // 足元アンカーに使う想定の目線高さ（カメラ位置から gravUp 逆方向へ引く量）v35から維持
-var SNOW_JEWEL_SCALE=2.314; // v37: リグ一様スケール（トウヒ最大高 8.643→20m: 20/8.643≒2.314）
+var SNOW_JEWEL_SCALE=0.5785; // v37: リグ一様スケール（トウヒ最大高 8.643→5m: 5/8.643≒0.5785（v37.2で20mから5mへ訂正））
 var snowJewelState='idle'; // idle|loading|ready|playing|done|failed
-var snowJewelRig=new THREE.Group(); snowJewelRig.visible=false; snowJewelRig.scale.setScalar(SNOW_JEWEL_SCALE); scene.add(snowJewelRig); // XR移行時は onStart で他リグと一緒に XR シーンへ移る／v37: 一様スケール 2.314 をリグへ適用（アニメーションはモデル側で再生されるため動きと整合する）
+var snowJewelRig=new THREE.Group(); snowJewelRig.visible=false; snowJewelRig.scale.setScalar(SNOW_JEWEL_SCALE); scene.add(snowJewelRig); // XR移行時は onStart で他リグと一緒に XR シーンへ移る／v37: 一様スケール 0.5785 をリグへ適用（アニメーションはモデル側で再生されるため動きと整合する）
 var snowJewelMixer=null, snowJewelAction=null, snowJewelClipDur=17;
 var snowJewelRunStarted=false, snowJewelFrameFired=false, snowJewelFinishAt=0; // snowJewelFinishAt: アニメーション終了を検出した時刻（performance.now()・ミリ秒）
 var _sjX=new THREE.Vector3(), _sjZ=new THREE.Vector3(), _sjM=new THREE.Matrix4(), _sjCamPos=new THREE.Vector3();
@@ -692,7 +692,7 @@ function loadSnowJewel(){ // Cコース選択時にだけ呼ぶ（初期表示�
         try{
           var model=gltf.scene;
           // v37: 新しいGLBにはノード単位の追加スケールをかけない（寸法はリグの
-          // 一様スケール 2.314 のみで決める。旧版の雪原XZ×0.8は適用しない）。
+          // 一様スケール 0.5785 のみで決める。旧版の雪原XZ×0.8は適用しない）。
           model.position.y=-0.69; // 雪原の上面（ローカル +0.687≒0.69）をリグ原点の高さ（足元）へ合わせる
           snowJewelRig.add(model);
           snowJewelMixer=new THREE.AnimationMixer(model);
