@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v40（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v41（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -529,6 +529,7 @@ function alignOrbitRigToGravity(){ // orbitRig の +Y を重力の上へ一致�
 // 水平距離は半径11に等しいため、仰角は全周で一定）。
 var orbitRig=new THREE.Group(); scene.add(orbitRig);
 var ORBIT_CENTER={x:0,y:4.0,z:6}, ORBIT_R=11, ORBIT_START=8, ORBIT_OMEGA=(Math.PI*2)/22; // 1周≒22秒
+var ORBIT_LAPS_TO_BALL=3, ORBIT_BALL_T=ORBIT_START+(Math.PI*2*ORBIT_LAPS_TO_BALL)/ORBIT_OMEGA; // v41: Aはそりが3周回ったらエネルギーボール出現（ORBIT_BALL_T=8+22×3=74秒）。周の数え方は飛行開始時点（oa=0）を基準に累積回転角が 3×2π に達した時点
 
 // 月と星空
 var moon=new THREE.Mesh(new THREE.SphereGeometry(1.4,24,24),new THREE.MeshBasicMaterial({color:0xfff6c9}));
@@ -2030,6 +2031,7 @@ function updateTextAlignment(amt){ // amt: 0=skyRigの固定向きのまま／1=
 // INTRO 0-2.5 / SNOW_BUILD 2.5-8 / FIRST_PASS 8-14 / RETURN_PASS 14-20 /
 // ORBIT 20-30 / GATHER 30-36 / UNDERLINE 36-40 / HOLD 40-52 / LOOP_WAIT 52-
 // ※飛行経路は従来の楕円周回を流用し、Phaseの時刻と文案のみ仕様へ寄せている。
+// v41: Aコースのボール出現（GATHER開始）は上記の30秒ではなく、そり3周完了の74秒（ORBIT_BALL_T）。フレーム完成は74+6.10=80.1秒。
 var TIMELINE=52, phaseEl=document.getElementById('phase'), start=null; // startは「ARをはじめる」で設定
 function ease(t){return t<0?t=0:t>1?t=1:t*t*(3-2*t);}
 function easeInOutCubic(t){t=t<0?0:t>1?1:t; return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
@@ -3489,7 +3491,10 @@ updateTrailRibbons(time);
 trailGroup.visible=flying; // 非飛行時は光の筋を隠す
 // v10（変更2）: サンタが1周以上したら、画面固定のフォトフレームを出現させる
 // v11（修正6）: フレームが出現した時点で録画は終了する（52秒タイマーより優先）
-if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2){
+// v41: Aコースは「そりが3周回ったらエネルギーボール出現」へ変更（出現シーケンス＝showPhotoFrame の開始点）。
+// 累積回転角 (t-ORBIT_START)*ORBIT_OMEGA が 3×2π に達した時点を3周完了とする。
+// Cコースのフォールバック（snowjewel失敗時の orbit 流用）は従来どおり1周で出現させる（B・Cは無変更）。
+if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2*((selectedCourse==='A')?ORBIT_LAPS_TO_BALL:1)){
   showPhotoFrame();
   if(recStartedForRun&&!recStopDone){ recStopDone=true; stopVideoRecording(); }
 }
@@ -3497,8 +3502,8 @@ break;
 }
 
 // v10（変更2）: 空間内の粒子文字・下線・副題は廃止した（textPoints／underline／
-// subtitle は生成側で常時非表示にしてある）。文字はサンタ1周後に画面固定の
-// フォトフレーム（DOM＋2Dキャンバス）で出す方式へ移行済み。
+// subtitle は生成側で常時非表示にしてある）。文字はサンタ周回後に画面固定の
+// フォトフレーム（DOM＋2Dキャンバス）で出す方式へ移行済み（v41: Aは3周後）。
 
 // v38: Bコースのプレビュー用開始判定（XRでない環境では画像認識が動かないため、
 // 題字カードが画面中央付近に1秒入っていたら検出とみなす。旧デモのプレビュー
@@ -3536,7 +3541,7 @@ if(DEBUG_UI){ // v19: 次回の切り分け用に、現在の仰角と開始ま�
   statusTxt+='／仰角：重力基準'+_egTxt+'・端末'+_edTxt+'／開始条件：'+_condTxt+'／ロック：'+(skyLocked?'済':'未')+'／上向き継続：'+_upElapsed.toFixed(2)+'秒／累計上向き：'+skyUpAccumSec.toFixed(2)+'秒／上向き状態：'+(skyUpState?'入':'切')+'／上向き継続最大：'+skyUpMaxElapsed.toFixed(2)+'秒／切替回数：'+skyUpToggleCount+'回'+'／開始から：'+(expStartTime?((now-expStartTime)/1000).toFixed(1)+'秒':'--')+'／フレーム：'+animateFrameCount+'／パイプライン駆動：'+pipelineDriveCount+'／エラー：'+(lastJsError||'なし')+'／選択：'+(selectedCourse||'未選択'); // v33: コース選択値を追加（未選択時は「未選択」） // v27: パイプライン経由の駆動回数を追加（AR中に増えれば移設経路が生きている）／v26: 開始ボタン押下からの経過（未開始時は --）と animate の実行回数を追加（ウォッチャーとループのどちらが動いているかの切り分け用） // v22: 第1経路の経過と第2経路の累計を両方実値で出す（丸め・上限で潰さない）／v23: セッション内の上向き継続の最大値と上向き状態の切替回数を追加（信号の落ち方の切り分け用）
 }
 if(animate._st!==statusTxt){ animate._st=statusTxt; document.getElementById('status').textContent=statusTxt; }
-document.getElementById('holdBtns').style.display = t>=48?'flex':'none'; // HOLD 48s〜「もう一度見る」（動画は終了後に「動画を見る」が出る）
+document.getElementById('holdBtns').style.display = t>=((_effAnim==='orbit'&&selectedCourse==='A')?(ORBIT_BALL_T+FRAME_ANIM.end+12):48)?'flex':'none'; // HOLD〜「もう一度見る」（動画は終了後に「動画を見る」が出る）／v41: Aはボール出現が74秒へ延びたため、フレーム完成（80.1秒）＋従来と同じ約12秒後の92.1秒から表示。それ以外のコースは従来どおり48秒
 
 // カメラと描画（XR実行中は XR8 パイプラインが制御・描画するため、自前では何もしない＝H1）
 if(!xrRunning){
