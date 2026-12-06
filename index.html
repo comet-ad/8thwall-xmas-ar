@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v35（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v36（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -611,7 +611,7 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
   nightSkyMesh.visible=s>0.01;
 }
 
-// ---------- Cコース専用アニメーション「Snow Zenith」（v35） ----------
+// ---------- Cコース専用アニメーション「Snow Zenith」（v35／v36で寸法調整） ----------
 // チャッピー制作の GLB アニメーション（snow-zenith-ar.glb、約8MB・12秒・
 // クリップ名「Snow Zenith」）を、Cコース選択時だけ読み込んで再生する。
 // A・Bコースと共通部（開始条件・フォールバック等）には一切触れない。
@@ -624,17 +624,26 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 //  ・フェーズ: 01 Slow snowfall 0〜約3.2秒／02 Snow rises 約3.2〜8.0秒
 //    （地面の雪が (0,11.6,0) へ収束）／03 Energy sphere 約6.05〜9.2秒／
 //    04 Radial burst 9.2〜12.0秒
-// 【配置】GLBは等倍（実寸＝メートル相当）で使う。開始（空ロック成立）の瞬間の
-// カメラ位置から重力の上（gravUp）の逆方向へ目線高さ 1.5 を引いた点を
-// 「ユーザーの足元」とし、そこへリグ原点（＝雪原の中心・上面）をアンカーする。
-// これでユーザーは雪原の中心に立ち、周囲を森に囲まれ、ボールは頭上 11.6 の
-// 天頂に形成される。リグの +Y は orbitRig／nightSkyRig と同じ基底構成で
-// 毎フレーム gravUp へ一致させる（XRワールドの +Y は信用しない・v11の教訓）。
+// 【配置】開始（空ロック成立）の瞬間のカメラ位置から重力の上（gravUp）の
+// 逆方向へ目線高さ 1.4 を引いた点を「ユーザーの足元」とし、そこへリグ原点
+// （＝雪原の中心・上面）をアンカーする。リグの +Y は orbitRig／nightSkyRig と
+// 同じ基底構成で毎フレーム gravUp へ一致させる（XRワールドの +Y は信用しない・
+// v11の教訓）。
+// 【寸法（v36・ユーザー指定）】実機で「空を飛んでいる感じ」になったため、
+// リグ全体へ一様スケール 0.625（=5/8）をかけ、トウヒの最大高を約8→5m にする
+// （ボール中心は 11.6×0.625≒7.25m、木の最大半径は 30.14×0.625≒18.8m）。
+// さらに雪原 Snowfield と吹きだまり Wind-packed drift 系ノード（全75ノード・
+// アニメーションチャンネルが無いことを GLB 解析で確認済み）には、読み込み時に
+// XZ の配置（position と scale）へ ×0.8 を追加でかけ、雪原の広がりを
+// ±40×0.625×0.8＝中心から 20m までに収める（木の位置は変えない）。
+// 目線高さも 1.5→1.4 に下げて浮遊感を軽減する。
 var SNOW_ZENITH_FILE='snow-zenith-ar.glb';
 var SNOW_ZENITH_BURST_T=9.2; // バースト開始（秒）: エネルギーボール崩壊・破片と衝撃波の開始実測値
-var SNOW_ZENITH_EYE=1.5; // 足元アンカーに使う想定の目線高さ（カメラ位置から gravUp 逆方向へ引く量）
+var SNOW_ZENITH_EYE=1.4; // 足元アンカーに使う想定の目線高さ（カメラ位置から gravUp 逆方向へ引く量）v36: 1.5→1.4
+var SNOW_ZENITH_SCALE=0.625; // v36: リグ一様スケール（トウヒ最大高 約8→5m）
+var SNOW_ZENITH_FIELD_XZ=0.8; // v36: 雪原・吹きだまりの XZ 追加スケール（雪原を中心から20mまでに）
 var snowZenithState='idle'; // idle|loading|ready|playing|done|failed
-var snowZenithRig=new THREE.Group(); snowZenithRig.visible=false; scene.add(snowZenithRig); // XR移行時は onStart で他リグと一緒に XR シーンへ移る
+var snowZenithRig=new THREE.Group(); snowZenithRig.visible=false; snowZenithRig.scale.setScalar(SNOW_ZENITH_SCALE); scene.add(snowZenithRig); // XR移行時は onStart で他リグと一緒に XR シーンへ移る／v36: 一様スケール 0.625 をリグへ適用（アニメーションはモデル側で再生されるため動きと整合する）
 var snowZenithMixer=null, snowZenithAction=null, snowZenithClipDur=12;
 var snowZenithRunStarted=false, snowZenithFrameFired=false;
 var _szX=new THREE.Vector3(), _szZ=new THREE.Vector3(), _szM=new THREE.Matrix4(), _szCamPos=new THREE.Vector3();
@@ -659,6 +668,16 @@ function loadSnowZenith(){ // Cコース選択時にだけ呼ぶ（初期表示�
       function(gltf){
         try{
           var model=gltf.scene;
+          // v36: 雪原と吹きだまり（アニメーションチャンネル無しを確認済み）だけ
+          // XZ の配置を ×0.8 に縮め、雪原を中心から 20m までに収める。
+          // position と scale の両方へ同率をかけることで、回転（Y軸）込みでも
+          // XZ 平面上の配置が原点を中心に正確に ×0.8 になる。木には触れない。
+          model.traverse(function(o){
+            if(o.name==='Snowfield'||o.name.indexOf('Wind-packed drift')===0){
+              o.position.x*=SNOW_ZENITH_FIELD_XZ; o.position.z*=SNOW_ZENITH_FIELD_XZ;
+              o.scale.x*=SNOW_ZENITH_FIELD_XZ; o.scale.z*=SNOW_ZENITH_FIELD_XZ;
+            }
+          });
           model.position.y=-0.69; // 雪原の上面（ローカル +0.69）をリグ原点の高さ（足元）へ合わせる
           snowZenithRig.add(model);
           snowZenithMixer=new THREE.AnimationMixer(model);
