@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v49（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v50（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -620,7 +620,7 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
   nightSkyMesh.visible=s>0.01;
 }
 
-// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v49） ----------
+// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v50） ----------
 // チャッピー更新版の GLB アニメーション（snow-jewel-c-finale-ar.glb、
 // 同名差し替え。55.417秒・クリップ名「Snow Jewel C Finale AR」・
 // 5,011トラック）を、Cコース選択時だけ読み込んで再生する。旧版
@@ -691,6 +691,7 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 var SNOW_JEWEL_FILE='snow-jewel-c-finale-ar.glb';
 var SNOW_JEWEL_HOLD_MS=0; // v43: アニメーション終了時点でホワイトアウトへつなぐ（保持時間0を据え置き）
 var SNOW_JEWEL_EYE=1.4; // 足元アンカーに使う想定の目線高さ（カメラ位置から gravUp 逆方向へ引く量）v35から維持
+var SNOW_JEWEL_EYE_LIFT=15.0; // v50: ユーザー指示で目線の位置を15m上げる（アンカーの引き下げ量から差し引く）
 var SNOW_JEWEL_TOP=0.68732; // v47: 雪原上面のモデル空間での高さ（実測・新GLBでも同一）。読み込み時に model.position.y=-SNOW_JEWEL_TOP+SNOW_JEWEL_LIFT/SNOW_JEWEL_SCALE として上面を地面+3.0mへ置く
 var SNOW_JEWEL_BACK=10; // v44: 起動の原点の後退量（m）。開始時の視線の水平方向へリグを前方へずらす量（原点を後ろへ下げることと等価）
 var SNOW_JEWEL_LIFT=3.0; // v46: 雪原の上面を地面から持ち上げる量（ワールドm）。model.position.y へはリグスケールで割ってモデル単位へ換算する
@@ -719,7 +720,7 @@ function alignSnowJewelRigToGravity(){ // snowJewelRig の +Y を重力の上へ
 }
 function anchorSnowJewelRig(){ // 開始時点のカメラ位置の足元へリグを置き、視線の水平方向へ 10m ずらす（v44）。v47: その水平方向をモデルの正面の向きとして保持する
   activeCamera().getWorldPosition(_sjCamPos);
-  snowJewelRig.position.copy(_sjCamPos).addScaledVector(gravUp,-SNOW_JEWEL_EYE);
+  snowJewelRig.position.copy(_sjCamPos).addScaledVector(gravUp,-(SNOW_JEWEL_EYE-SNOW_JEWEL_EYE_LIFT)); // v50: 目線の位置を15m上げたアンカー
   // v44: 起動の原点を後ろへ 10m 後退させる（＝フィールド全体を開始時の
   // 視線の水平方向へ 10m 前方へずらす）。視線が真上を向いていて水平成分が
   // 定まらない場合はずらさない。
