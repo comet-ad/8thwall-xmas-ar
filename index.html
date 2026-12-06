@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v33（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v34（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -43,6 +43,12 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 .choiceBtns{display:flex;gap:16px;margin-top:18px}
 .choiceBtn{width:88px;height:88px;border:3px solid #FF9FBF;border-radius:50%;background:#FFF9FB;color:#d6336c;font-size:32px;font-weight:700;box-shadow:0 4px 16px rgba(255,159,191,.45);cursor:pointer}
 .choiceBtn:active{background:#FFC7DD}
+#choiceA{border-color:#FF9FBF;color:#d6336c;box-shadow:0 4px 16px rgba(255,159,191,.45)}
+#choiceA:active{background:#FFC7DD}
+#choiceB{border-color:#E5484D;color:#c2262e;box-shadow:0 4px 16px rgba(229,72,77,.40)}
+#choiceB:active{background:#FBD9D7}
+#choiceC{border-color:#B79CED;color:#6d4fc2;box-shadow:0 4px 16px rgba(150,120,220,.40)}
+#choiceC:active{background:#E2D8F7}
 /* v15（追加指示）: 「もう一度見る」は下部では顔イラスト等の背面に隠れるため、上部の空き帯へ移す。最上段は #ui（左）と #muteBtn（右）、11.2vh帯はフレームのタイトル・副題、18%帯はトーストが使うので、それらと重ならない 24vh の中央に置き、z-index 29 で前面に出す（startOverlay の30よりは下） */
 #holdBtns{position:fixed;left:50%;top:24vh;transform:translateX(-50%);z-index:29;display:none;gap:10px}
 #holdBtns button{padding:10px 18px;border:0;border-radius:999px;background:rgba(20,40,90,.9);color:#fff;font-size:14px}
@@ -124,7 +130,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <div id="frameTitle">メリークリスマス</div>
 <div id="frameSub">Merry Christmas ♡</div>
 </div>
-<!-- 中央サンタ（v12・修正4）: 写真保存0.5秒後に画面中央へ出現するキャラクター画（背景透過）。BOX位置（画像比 x35.8〜63.8%／y46.5〜77.0%）にタップ領域を重ねる -->
+<!-- 中央サンタ（v12・修正4／v34）: 写真保存0.5秒後に画面中央へ出現するキャラクター画（背景透過）。v34からはコース別のサンタ（santa_giving）に差し替え、BOXタップ領域は画像ごとのBOX位置（COURSE_CONFIG.box）へ JS で合わせる -->
 <div id="santaOverlay">
 <img id="santaImg" alt="プレゼントを持つサンタ">
 <div id="santaBoxTap"></div>
@@ -187,14 +193,54 @@ var experienceStarted=false; // コース選択済み（経験開始済み）。
 var expStartTime=0;
 var selectedCourse=''; // v33: コース選択値（'A'／'B'／'C'、未選択は ''）。選ぶまで経験は開始しない
 // v33: コース別の割り当て表。アニメーション（anim）とフォトフレーム（frame）は選択値で切り替わる。
-// 現時点では全コースに既存のアニメーション（orbit）と既存フレーム（yumekawa）を割り当てたプレースホルダー。
-// コース別の素材・アニメーション案が届いたら、この表と各分岐先（animate の switch／paintFrameForCourse）を差し替える。
+// v34: ユーザー提供素材を組み込んだ。A=ピンク／B=キャンディ／C=スノー。各コースに
+// フレームPNG（frameImg・1080×1920）と中央サンタ（santaImg・1024×1536）を持たせ、
+// frame は 'image'（画像フレーム方式）へ切り替えた。アニメーションは当面3コースとも
+// 'orbit' で共通（ユーザー指示）。box は santaImg 内のプレゼントBOX位置（画像比・
+// リボン込み）で、各画像の実測値（visual grounding）に指の当たりやすさのため
+// x±0.015／y±0.015 の余白を足したもの。
+//   pink : 実測 x0.206〜0.790／y0.363〜0.683
+//   candy: 実測 x0.193〜0.786／y0.431〜0.794
+//   snow : 実測 x0.188〜0.812／y0.405〜0.734
 var COURSE_CONFIG={
-  A:{anim:'orbit',frame:'yumekawa'},
-  B:{anim:'orbit',frame:'yumekawa'},
-  C:{anim:'orbit',frame:'yumekawa'}
+  A:{anim:'orbit',frame:'image',frameImg:'01_pink_ribbon.png',santaImg:'pink_santa_giving-alpha.png',box:{x0:0.191,y0:0.348,x1:0.805,y1:0.698}},
+  B:{anim:'orbit',frame:'image',frameImg:'02_candy_party.png',santaImg:'candy_santa_giving-alpha.png',box:{x0:0.178,y0:0.416,x1:0.801,y1:0.809}},
+  C:{anim:'orbit',frame:'image',frameImg:'03_snow_jewel.png',santaImg:'snow_santa_giving-alpha.png',box:{x0:0.173,y0:0.390,x1:0.827,y1:0.749}}
 };
 function courseConfig(){ return COURSE_CONFIG[selectedCourse]||COURSE_CONFIG.A; }
+// v34: コース素材の遅延読み込み。ページ初期表示では読み込まず、コース選択後に
+// そのコースのフレームとサンタだけを読み始める（selectCourse → preloadCourseAssets）。
+var courseImgCache={};
+function courseImage(course,key){ // key: 'frameImg' | 'santaImg'。{img,ready} を返す
+  var cfg=COURSE_CONFIG[course]; if(!cfg||!cfg[key])return null;
+  var ck=course+'_'+key, ent=courseImgCache[ck];
+  if(!ent){
+    ent={img:new Image(),ready:false};
+    ent.img.onload=function(){ ent.ready=true; };
+    ent.img.onerror=function(){ ent.ready=false; };
+    ent.img.src=ASSET_BASE+cfg[key];
+    courseImgCache[ck]=ent;
+  }
+  return ent;
+}
+function preloadCourseAssets(course){ // コース選択時に、そのコースの素材だけ読み始める
+  courseImage(course,'frameImg');
+  var s=courseImage(course,'santaImg');
+  if(s&&typeof santaImgEl!=='undefined'&&santaImgEl){ santaImgEl.src=s.img.src; applySantaBoxRect(); }
+}
+function applySantaBoxRect(){ // v34: #santaBoxTap をコースのBOX位置（画像比）へ合わせる
+  // オーバーレイは正方形コンテナ＋ object-fit:contain のため、画像の表示領域
+  // （レターボックス込み）へ画像比を写像してから % 指定する。
+  var cfg=courseConfig(); if(!cfg.box)return;
+  var tap=document.getElementById('santaBoxTap'); if(!tap)return;
+  var iw=(typeof santaImgEl!=='undefined'&&santaImgEl&&santaImgEl.naturalWidth)||1024;
+  var ih=(typeof santaImgEl!=='undefined'&&santaImgEl&&santaImgEl.naturalHeight)||1536;
+  var sc=Math.min(1/iw,1/ih), dw=iw*sc, dh=ih*sc, ox=(1-dw)/2, oy=(1-dh)/2;
+  tap.style.left=((ox+cfg.box.x0*dw)*100)+'%';
+  tap.style.top=((oy+cfg.box.y0*dh)*100)+'%';
+  tap.style.width=((cfg.box.x1-cfg.box.x0)*dw*100)+'%';
+  tap.style.height=((cfg.box.y1-cfg.box.y0)*dh*100)+'%';
+}
 var skyLocked=false, skyUpSince=0, skyDownSince=0, skyUpAccumSec=0;
 var viewElev=0; // v29: 視線仰角（rad）のグローバル宣言。animateBodyInner と updateNightSky の双方が使う // 空ロック（§5.4）／v21: 累積加算の skyLockTimer を廃止し、上向き継続の開始時刻 skyUpSince（performance.now系の単調時刻・ms、0=無効）に置き換え／v22: 脱落猶予用の skyDownSince（ms、0=「切」継続なし）と、第2経路の累計 skyUpAccumSec（秒）を追加／v23: 累計は減衰させず単調増加（リセットは仕切り直し時のみ）とし、切り分け用に skyUpMaxElapsed（今のセッションで到達した上向き継続の最大値・秒）と skyUpToggleCount（上向き状態の切替回数）を追加
 var skyUpMaxElapsed=0, skyUpToggleCount=0; // v23: ?debug=1 表示専用の観測値（上向き継続の最大値・秒／上向き状態の切替回数）
@@ -1457,6 +1503,7 @@ document.getElementById('startBtn').addEventListener('click',function(){
 function selectCourse(course){
   selectedCourse=course;
   document.getElementById('choiceOverlay').style.display='none';
+  preloadCourseAssets(course); // v34: 選択したコースのフレーム／サンタだけを読み始める（初期表示では読まない）
   beginExperience();
 }
 document.getElementById('choiceA').addEventListener('click',function(){ selectCourse('A'); });
@@ -1973,15 +2020,51 @@ function drawFrameCredit(ctx,w,h,g,el,forPhoto){ // v14: クレジット「企�
 }
 // v33: フォトフレームの分岐ディスパッチャ。選択値（selectedCourse）の frame で描画を切り替える。
 // 表示用（updatePhotoFrame）と撮影合成用（drawPhotoFrame）の双方がここを通るため、
-// コース別フレームは表示と写真で常に一致する。現時点では全コースとも既存フレーム（paintFrame）。
-// コース別のフレーム素材が届いたら、ここへ case を追加して差し替える。
+// コース別フレームは表示と写真で常に一致する。
+// v34: 全コース 'image'（コースのフレームPNG方式）へ切り替えた。従来の Canvas 描画
+// フレーム（paintFrame／'yumekawa'）は、画像の読み込み中・失敗時のフォールバック
+// として残す（表示側は updatePhotoFrame が毎フレーム描き直すため、読み込みが
+// 完了した時点で自動的に画像フレームへ切り替わる＝後追い表示。撮影側は合成時点で
+// 読み込めていなければ従来フレームで撮れる範囲を合成する）。
 function paintFrameForCourse(ctx,w,h,nowMs,el,forPhoto){
   switch(courseConfig().frame){
+  case 'image':
+    paintFrameImage(ctx,w,h,nowMs,el,forPhoto);
+    break;
   case 'yumekawa':
   default:
     paintFrame(ctx,w,h,nowMs,el,forPhoto);
     break;
   }
+}
+function paintFrameImage(ctx,w,h,nowMs,el,forPhoto){ // v34: コースのフレームPNGをアスペクト維持で全面（cover）に描く。表示・撮影で同一の描き方
+  var ent=selectedCourse?courseImage(selectedCourse,'frameImg'):null;
+  if(!ent||!ent.ready||!ent.img.naturalWidth){ paintFrame(ctx,w,h,nowMs,el,forPhoto); return; } // 未読込・失敗時は従来フレームへフォールバック
+  var img=ent.img, iw=img.naturalWidth, ih=img.naturalHeight;
+  var sc=Math.max(w/iw,h/ih), dw=iw*sc, dh=ih*sc, dx=(w-dw)/2, dy=(h-dh)/2;
+  ctx.save();
+  ctx.globalAlpha=forPhoto?1:Math.min(1,el/1.2); // 表示側は出現に合わせてフェードイン（撮影用は常時1）。ホワイトインのヴェールとも重なる
+  ctx.drawImage(img,dx,dy,dw,dh);
+  ctx.restore();
+  drawImageFrameCredit(ctx,w,h,el,forPhoto);
+}
+function drawImageFrameCredit(ctx,w,h,el,forPhoto){ // v34: 画像フレーム用のクレジット。フレーム画像下部のプレート（Merry Christmas）と重ならないよう、画面最下部へ小さく出す（表示・撮影共通）
+  var a=forPhoto?1:Math.min(1,el/1.2);
+  if(a<=0)return;
+  var fp=w*0.020; // 従来のクレジット（2.59%w）より小さく
+  var txt='企画 株式会社コメット';
+  ctx.save();
+  ctx.globalAlpha=a;
+  ctx.font=fp+'px "Kaisei Decol",serif';
+  ctx.textAlign='center'; ctx.textBaseline='bottom';
+  var cy=h-h*0.006, gg=Math.max(1,w*0.0028); // 最下部（下端から 0.6%h）。読みやすさのため従来と同じ紺の光背を敷く
+  ctx.fillStyle='rgba(16,14,44,0.92)';
+  for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++)ctx.fillText(txt,w/2+dx*gg,cy+dy*gg);
+  ctx.shadowColor='rgba(16,14,44,0.9)'; ctx.shadowBlur=w*0.006;
+  ctx.fillText(txt,w/2,cy);
+  ctx.shadowBlur=0;
+  ctx.fillStyle=FR.milk; ctx.fillText(txt,w/2,cy);
+  ctx.restore();
 }
 function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用で共通のフレーム描画（仕様3.6）
   var g=frameGeom(w,h), u=g.u, v=g.v, cx=w/2;
@@ -2312,8 +2395,11 @@ function updatePhotoFrame(now){
     ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.restore();
   }
   // タイトル・副題はフレーム出現後にフェードイン（副題はモチーフが出そろう頃）
-  if(el2>0.15&&frameTitleEl&&!frameTitleEl.classList.contains('on'))frameTitleEl.classList.add('on');
-  if(el2>1.2&&frameSubEl&&!frameSubEl.classList.contains('on'))frameSubEl.classList.add('on');
+  // v34: 画像フレームはプレートに題字が含まれ、DOMタイトルと二重になるため、DOMタイトル／副題は従来フレーム（yumekawa）の時だけ出す
+  if(courseConfig().frame!=='image'){
+    if(el2>0.15&&frameTitleEl&&!frameTitleEl.classList.contains('on'))frameTitleEl.classList.add('on');
+    if(el2>1.2&&frameSubEl&&!frameSubEl.classList.contains('on'))frameSubEl.classList.add('on');
+  }
   if(el>=FRAME_ANIM.end&&!frameAnimDone)frameAnimDone=true; // 写真ボタンはこの後に出現（animate側）
 }
 // 写真合成用: DOMフレームと同じ見た目を、撮影画像の上に2Dで描き直す（v33: コース分岐 paintFrameForCourse を共用）
@@ -2504,23 +2590,26 @@ photoBtnEl.addEventListener('click',function(){
 // ---------- 写真保存後の中央サンタ＋プレゼントBOX（v10・追加指示／v12・修正4で方式変更） ----------
 // v11までは題字用のCGユニット（santaUnit）をワールドへ付け替えて画面中央へ
 // 出していたが、実機では出現しなかった。v12ではCG方式をやめ、背景透過の
-// キャラクター画（santa-present-alpha.png、1600×1600、サンタが正面で
-// プレゼントBOXを抱えた可愛いイラスト）を使う画面固定オーバーレイ方式へ
-// 変更した。画像なので常に正面で、出現は3D側の状態に引きずられない。
+// キャラクター画（サンタが正面でプレゼントBOXを抱えた可愛いイラスト）を
+// 使う画面固定オーバーレイ方式へ変更した。画像なので常に正面で、出現は
+// 3D側の状態に引きずられない。
 // 出現は startPhotoSanta（写真フローの全経路から、保存完了の0.5秒後に
 // 呼ばれる）で DOM を表示するだけとし、撮影・保存の成否に関わらず必ず
-// 出現させる。BOXのタップは、イラスト内のBOX位置（画像全体に対する割合
-// x 35.8〜63.8%／y 46.5〜77.0%、リボン込み）に重ねた透明領域
-// （#santaBoxTap）が受ける。大きさはコンテナ
-// min(80vw,48vh) の正方形で、キャラクター本体（画像比 x 26.1〜80.4%／
-// y 3.8〜96.2%）は画面の縦横とも70%以内に収まる。
+// 出現させる。BOXのタップは、イラスト内のBOX位置に重ねた透明領域
+// （#santaBoxTap）が受ける。大きさはコンテナ min(80vw,48vh) の正方形。
+// v34: 画像はコース別の santa_giving（1024×1536）へ差し替え、BOX位置は
+// COURSE_CONFIG.box（画像比・実測＋余白）から applySantaBoxRect が
+// コンテナ座標へ写像して設定する。
 // ============================================================
 var photoSantaT0=0;
 var santaOverlayEl=document.getElementById('santaOverlay');
 var santaImgEl=document.getElementById('santaImg');
-santaImgEl.src=ASSET_BASE+'santa-present-alpha.png'; // v12（修正4）: キャラクター画は ASSET_BASE 配下に配置する
+// v34: 初期表示では src を設定しない（コース選択後に preloadCourseAssets が
+// そのコースのサンタを設定する）。旧 santa-present-alpha.png の即時読み込みは廃止。
+santaImgEl.addEventListener('load',function(){ applySantaBoxRect(); }); // 実寸が分かった時点でタップ矩形を正す
 document.getElementById('santaBoxTap').addEventListener('click',function(){ openNagasakiHP(); }); // BOXタップで長崎新聞HPへ
 function startPhotoSanta(){
+  if(!santaImgEl.getAttribute('src')){ santaImgEl.src=ASSET_BASE+courseConfig().santaImg; applySantaBoxRect(); } // v34: 万一未設定ならコースのサンタを設定してから出す
   photoSantaActive=true; photoSantaT0=performance.now(); photoPhase='中央サンタ表示中'; // v11（修正7）: 段階を状態表示で追えるようにする
   boxTappable=true;
   santaOverlayEl.style.display='block';
