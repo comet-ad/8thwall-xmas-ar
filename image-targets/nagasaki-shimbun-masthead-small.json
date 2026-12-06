@@ -1,0 +1,23 @@
+{
+  "imagePath": "image-targets/nagasaki-shimbun-masthead-small_luminance.png",
+  "metadata": null,
+  "name": "nagasaki-shimbun-masthead-small",
+  "type": "PLANAR",
+  "properties": {
+    "top": 0,
+    "left": 0,
+    "width": 759,
+    "height": 1872,
+    "isRotated": false,
+    "originalWidth": 759,
+    "originalHeight": 1872
+  },
+  "resources": {
+    "originalImage": "nagasaki-shimbun-masthead-small_original.png",
+    "croppedImage": "nagasaki-shimbun-masthead-small_cropped.png",
+    "thumbnailImage": "nagasaki-shimbun-masthead-small_thumbnail.png",
+    "luminanceImage": "nagasaki-shimbun-masthead-small_luminance.png"
+  },
+  "created": 1796543915356,
+  "updated": 1796543915356
+}
