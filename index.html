@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v34（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v35（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -196,7 +196,9 @@ var selectedCourse=''; // v33: コース選択値（'A'／'B'／'C'、未選択�
 // v34: ユーザー提供素材を組み込んだ。A=ピンク／B=キャンディ／C=スノー。各コースに
 // フレームPNG（frameImg・1080×1920）と中央サンタ（santaImg・1024×1536）を持たせ、
 // frame は 'image'（画像フレーム方式）へ切り替えた。アニメーションは当面3コースとも
-// 'orbit' で共通（ユーザー指示）。box は santaImg 内のプレゼントBOX位置（画像比・
+// 'orbit' で共通（ユーザー指示）。v35: Cコースだけアニメーションをチャッピー制作の
+// GLBアニメーション 'snowzenith'（Snow Zenith・12秒）へ差し替えた（A・Bは 'orbit'
+// のまま）。box は santaImg 内のプレゼントBOX位置（画像比・
 // リボン込み）で、各画像の実測値（visual grounding）に指の当たりやすさのため
 // x±0.015／y±0.015 の余白を足したもの。
 //   pink : 実測 x0.206〜0.790／y0.363〜0.683
@@ -205,7 +207,7 @@ var selectedCourse=''; // v33: コース選択値（'A'／'B'／'C'、未選択�
 var COURSE_CONFIG={
   A:{anim:'orbit',frame:'image',frameImg:'01_pink_ribbon.png',santaImg:'pink_santa_giving-alpha.png',box:{x0:0.191,y0:0.348,x1:0.805,y1:0.698}},
   B:{anim:'orbit',frame:'image',frameImg:'02_candy_party.png',santaImg:'candy_santa_giving-alpha.png',box:{x0:0.178,y0:0.416,x1:0.801,y1:0.809}},
-  C:{anim:'orbit',frame:'image',frameImg:'03_snow_jewel.png',santaImg:'snow_santa_giving-alpha.png',box:{x0:0.173,y0:0.390,x1:0.827,y1:0.749}}
+  C:{anim:'snowzenith',frame:'image',frameImg:'03_snow_jewel.png',santaImg:'snow_santa_giving-alpha.png',box:{x0:0.173,y0:0.390,x1:0.827,y1:0.749}}
 };
 function courseConfig(){ return COURSE_CONFIG[selectedCourse]||COURSE_CONFIG.A; }
 // v34: コース素材の遅延読み込み。ページ初期表示では読み込まず、コース選択後に
@@ -607,6 +609,87 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
   }
   nightSkyMat.opacity=s;
   nightSkyMesh.visible=s>0.01;
+}
+
+// ---------- Cコース専用アニメーション「Snow Zenith」（v35） ----------
+// チャッピー制作の GLB アニメーション（snow-zenith-ar.glb、約8MB・12秒・
+// クリップ名「Snow Zenith」）を、Cコース選択時だけ読み込んで再生する。
+// A・Bコースと共通部（開始条件・フォールバック等）には一切触れない。
+// 【GLB実測値（バイナリ解析）】
+//  ・雪原 Snowfield: 中心が原点、広さ ±40（80×80）、上面はローカル y=+0.69
+//  ・トウヒの森: 163本、中心からの距離 5.57〜30.14、高さは最大約8
+//  ・エネルギーボール Energy sphere: 半径1の球、中心は原点の真上 (0, 11.60, 0)。
+//    スケールは 6.05秒頃から育ち 9.0秒で最大 1.529（半径≒1.53）、
+//    9.2秒で崩壊＝バースト開始（破片・衝撃波も 9.2秒から）
+//  ・フェーズ: 01 Slow snowfall 0〜約3.2秒／02 Snow rises 約3.2〜8.0秒
+//    （地面の雪が (0,11.6,0) へ収束）／03 Energy sphere 約6.05〜9.2秒／
+//    04 Radial burst 9.2〜12.0秒
+// 【配置】GLBは等倍（実寸＝メートル相当）で使う。開始（空ロック成立）の瞬間の
+// カメラ位置から重力の上（gravUp）の逆方向へ目線高さ 1.5 を引いた点を
+// 「ユーザーの足元」とし、そこへリグ原点（＝雪原の中心・上面）をアンカーする。
+// これでユーザーは雪原の中心に立ち、周囲を森に囲まれ、ボールは頭上 11.6 の
+// 天頂に形成される。リグの +Y は orbitRig／nightSkyRig と同じ基底構成で
+// 毎フレーム gravUp へ一致させる（XRワールドの +Y は信用しない・v11の教訓）。
+var SNOW_ZENITH_FILE='snow-zenith-ar.glb';
+var SNOW_ZENITH_BURST_T=9.2; // バースト開始（秒）: エネルギーボール崩壊・破片と衝撃波の開始実測値
+var SNOW_ZENITH_EYE=1.5; // 足元アンカーに使う想定の目線高さ（カメラ位置から gravUp 逆方向へ引く量）
+var snowZenithState='idle'; // idle|loading|ready|playing|done|failed
+var snowZenithRig=new THREE.Group(); snowZenithRig.visible=false; scene.add(snowZenithRig); // XR移行時は onStart で他リグと一緒に XR シーンへ移る
+var snowZenithMixer=null, snowZenithAction=null, snowZenithClipDur=12;
+var snowZenithRunStarted=false, snowZenithFrameFired=false;
+var _szX=new THREE.Vector3(), _szZ=new THREE.Vector3(), _szM=new THREE.Matrix4(), _szCamPos=new THREE.Vector3();
+function alignSnowZenithRigToGravity(){ // snowZenithRig の +Y を重力の上へ一致させる（alignNightSkyRigToGravity と同じ基底構成）
+  _szX.crossVectors(_rigA,gravUp);
+  if(_szX.lengthSq()<1e-6)_szX.set(1,0,0); else _szX.normalize();
+  _szZ.crossVectors(_szX,gravUp);
+  _szM.makeBasis(_szX,gravUp,_szZ);
+  snowZenithRig.quaternion.setFromRotationMatrix(_szM);
+}
+function anchorSnowZenithRig(){ // 開始時点のカメラ位置の足元（雪原の中心・上面）へリグを置く
+  activeCamera().getWorldPosition(_szCamPos);
+  snowZenithRig.position.copy(_szCamPos).addScaledVector(gravUp,-SNOW_ZENITH_EYE);
+  alignSnowZenithRigToGravity();
+}
+function loadSnowZenith(){ // Cコース選択時にだけ呼ぶ（初期表示・他コースでは読み込まない）
+  if(snowZenithState==='loading'||snowZenithState==='ready'||snowZenithState==='playing'||snowZenithState==='done')return;
+  if(typeof THREE.GLTFLoader==='undefined'){ snowZenithState='failed'; return; }
+  snowZenithState='loading';
+  try{
+    new THREE.GLTFLoader().load(ASSET_BASE+SNOW_ZENITH_FILE,
+      function(gltf){
+        try{
+          var model=gltf.scene;
+          model.position.y=-0.69; // 雪原の上面（ローカル +0.69）をリグ原点の高さ（足元）へ合わせる
+          snowZenithRig.add(model);
+          snowZenithMixer=new THREE.AnimationMixer(model);
+          var clip=THREE.AnimationClip.findByName(gltf.animations,'Snow Zenith')||gltf.animations[0];
+          if(!clip){ snowZenithState='failed'; return; }
+          snowZenithClipDur=clip.duration||12;
+          snowZenithAction=snowZenithMixer.clipAction(clip);
+          snowZenithAction.loop=THREE.LoopOnce;
+          snowZenithAction.clampWhenFinished=true;
+          snowZenithState='ready';
+        }catch(e){ snowZenithState='failed'; }
+      },
+      undefined,
+      function(err){ snowZenithState='failed'; if(window.console)console.warn('Snow Zenith GLB読み込み失敗→従来の周回へフォールバック',err); });
+  }catch(e){ snowZenithState='failed'; }
+}
+function startSnowZenith(){ // 足元へアンカーして頭から1回再生する
+  if(snowZenithState!=='ready'&&snowZenithState!=='done')return false;
+  if(!snowZenithAction||!snowZenithMixer)return false;
+  anchorSnowZenithRig();
+  snowZenithRig.visible=true;
+  snowZenithAction.reset();
+  snowZenithAction.play();
+  snowZenithState='playing';
+  snowZenithRunStarted=true; snowZenithFrameFired=false;
+  return true;
+}
+function resetSnowZenithRun(){ // 「もう一度見る」用: 次の animate で GLB を頭から再生し直す（A・Bでは無条件に無害）
+  snowZenithRunStarted=false; snowZenithFrameFired=false;
+  if(snowZenithAction){ try{ snowZenithAction.stop(); }catch(e){} }
+  if(snowZenithState==='playing')snowZenithState='ready';
 }
 
 // ---------- 雪（球ポリゴン 1,500個・InstancedMesh・奥行きあり・落下＋横揺れ） ----------
@@ -1504,6 +1587,7 @@ function selectCourse(course){
   selectedCourse=course;
   document.getElementById('choiceOverlay').style.display='none';
   preloadCourseAssets(course); // v34: 選択したコースのフレーム／サンタだけを読み始める（初期表示では読まない）
+  if(course==='C')loadSnowZenith(); // v35: Cコース専用GLBは選択時にだけ読み込み始める
   beginExperience();
 }
 document.getElementById('choiceA').addEventListener('click',function(){ selectCourse('A'); });
@@ -1538,7 +1622,7 @@ setInterval(function(){
     phaseEl.classList.remove('promptCenter');
   }
 },250);
-document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); recStartedForRun=false; recStopDone=false; discardVideo(); hidePhotoFrame(); stopPhotoSanta(); skyUpAccumSec=0; skyUpMaxElapsed=0; skyUpToggleCount=0; }); // もう一度見る（v08: 前回の動画を破棄し、新しい回の撮影に備える／v10: フレームと中央サンタも仕切り直す／v23: 上向き累計と切り分け用観測値のリセットは、この仕切り直し時のみ）
+document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); recStartedForRun=false; recStopDone=false; discardVideo(); hidePhotoFrame(); stopPhotoSanta(); skyUpAccumSec=0; skyUpMaxElapsed=0; skyUpToggleCount=0; resetSnowZenithRun(); }); // もう一度見る（v08: 前回の動画を破棄し、新しい回の撮影に備える／v10: フレームと中央サンタも仕切り直す／v23: 上向き累計と切り分け用観測値のリセットは、この仕切り直し時のみ）
 // ---------- 動画撮影（v08・修正5／v11・修正1で保存経路を作り直し） ----------
 // v07の自動スクリーンショット（CanvasScreenshot）は廃止し、自動の動画撮影へ変更。
 // 空タイムラインが開始したら自動で撮影を始め、フォトフレーム出現（v11・修正6）
@@ -1760,6 +1844,7 @@ var frameSubEl=document.getElementById('frameSub');
 var frameTitleEl=document.getElementById('frameTitle');
 var photoBtnEl=document.getElementById('photoBtn');
 var frameShown=false, frameActive=false, frameStartMs=0, frameParts=[];
+var frameSnowSeq=false; // v35: Cコース専用のフレーム出現シーケンス（GLBバースト→短いホワイトアウト→ホワイトイン）を使う回のフラグ。通常の Canvas ボール演出の回は false
 // ---------- フレーム下部の顔イラスト（v14） ----------
 // プレビューv02（work-frame/make_preview_v02.py）の配置を、表示（frameCanvas）と
 // 撮影画像（paintFrame 共用）の両方へ同じ数値で適用する。下部左にサンタの顔
@@ -2185,7 +2270,7 @@ var frameAnimDone=false, frameGather=[], frameBurst=[];
 function showPhotoFrame(){
   if(frameShown)return;
   frameShown=true; frameActive=true; frameStartMs=performance.now();
-  frameAnimDone=false;
+  frameAnimDone=false; frameSnowSeq=false;
   sizeFrameCanvas();
   var w=frameCanvasEl.width, h=frameCanvasEl.height, targets=frameBandTargets(w,h);
   frameParts=targets.map(function(p,i){
@@ -2204,10 +2289,19 @@ function showPhotoFrame(){
   photoFrameEl.style.display='block';
 }
 function hidePhotoFrame(){
-  frameShown=false; frameActive=false; frameParts=[]; frameGather=[]; frameBurst=[]; frameAnimDone=false;
+  frameShown=false; frameActive=false; frameParts=[]; frameGather=[]; frameBurst=[]; frameAnimDone=false; frameSnowSeq=false;
   photoFrameEl.style.display='none';
   if(frameTitleEl)frameTitleEl.classList.remove('on');
   if(frameSubEl)frameSubEl.classList.remove('on');
+}
+function showSnowFrame(){ // v35: Cコース専用。GLBのバースト直後から呼ぶ。Canvas の集光・ボール演出は使わず、短いホワイトアウト→ホワイトインでフレーム（03_snow_jewel.png）を出す
+  if(frameShown)return;
+  frameShown=true; frameActive=true; frameStartMs=performance.now();
+  frameAnimDone=false; frameSnowSeq=true;
+  sizeFrameCanvas();
+  if(frameTitleEl)frameTitleEl.classList.remove('on'); // 画像フレームでは DOM タイトルは出さない（通常経路と同じ扱い）
+  if(frameSubEl)frameSubEl.classList.remove('on');
+  photoFrameEl.style.display='block';
 }
 function drawGatherOrBall(ctx,w,h,now,el){ // 出現アニメーション (a)集光 と (b)魔法のエネルギーボール（v30: 大型化＋渦巻く躍動表現）
   var u=w/100, cxB=w/2, cyB=h*0.45; // 集まる先は画面中央（フレームの中心付近）
@@ -2367,6 +2461,14 @@ function updatePhotoFrame(now){
   var w=frameCanvasEl.width, h=frameCanvasEl.height, ctx=frameCtx;
   var el=(now-frameStartMs)/1000;
   ctx.clearRect(0,0,w,h);
+  if(frameSnowSeq){ // v35: Cコース専用シーケンス（ホワイトアウト 0.30秒 → ホワイトイン 0.90秒でフレーム出現、計1.20秒）
+    if(el<0.30){ ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); return; }
+    var elS=el-0.30;
+    paintFrameForCourse(ctx,w,h,now,elS,false);
+    if(el<1.20){ ctx.save(); ctx.globalAlpha=1-elS/0.90; ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.restore(); }
+    if(el>=1.20&&!frameAnimDone)frameAnimDone=true; // 写真ボタンはこの後に出現（animate側・通常経路と同じ条件）
+    return;
+  }
   if(el<FRAME_ANIM.ball){ // (a)集光 → (b)魔法のエネルギーボール（見せ場）
     drawGatherOrBall(ctx,w,h,now,el);
     return;
@@ -2820,9 +2922,28 @@ alignOrbitRigToGravity();
 alignNightSkyRigToGravity(); // v18（修正4）: 夜空ドームの天頂を重力の上へ一致させる
 updateNightSky(); // v18（修正4）: 視線の仰角に応じて夜空の効きを変える
 // v33: アニメーション分岐。選択値（selectedCourse）の anim で切り替える。
-// 現時点では全コースとも既存の周回アニメーション（'orbit'）。コース別の
-// アニメーション案が届いたら、ここへ case を追加して差し替える。
-switch(courseConfig().anim){
+// v35: Cコースは 'snowzenith'（GLBアニメーション）。ただし GLB の読み込みに
+// 失敗した場合は従来の周回＋Canvasボールの流れへフォールバックする
+// （_effAnim を 'orbit' へ読み替えるだけで、orbit 側のコードは無変更）。
+// 読み込み中は雪と夜空だけが流れ、完了したフレームから再生が始まる。
+var _effAnim=courseConfig().anim;
+if(_effAnim==='snowzenith'&&snowZenithState==='failed')_effAnim='orbit';
+switch(_effAnim){
+case 'snowzenith':
+santaGroup.visible=false; trailGroup.visible=false; // 周回側の編隊と光の筋は Cコースでは出さない
+alignSnowZenithRigToGravity(); // リグの天頂（+Y）を重力の上へ合わせ続ける（位置は開始時に足元へアンカー済み）
+if(skyLocked&&!snowZenithRunStarted&&(snowZenithState==='ready'||snowZenithState==='done'))startSnowZenith();
+if(snowZenithState==='playing'&&snowZenithMixer){
+  snowZenithMixer.update(dt);
+  var szT=snowZenithAction?snowZenithAction.time:0;
+  if(!snowZenithFrameFired&&szT>=SNOW_ZENITH_BURST_T){ // バースト（9.2秒）に合わせてフレーム出現へつなぐ
+    snowZenithFrameFired=true;
+    showSnowFrame();
+    if(recStartedForRun&&!recStopDone){ recStopDone=true; stopVideoRecording(); } // フレーム出現で録画終了（通常経路と同じ扱い）
+  }
+  if(szT>=snowZenithClipDur-0.001)snowZenithState='done'; // 再生終了後は森と雪原をそのまま残す（フレームの背面）
+}
+break;
 case 'orbit':
 default:
 var flying=t>=ORBIT_START;
@@ -2862,7 +2983,7 @@ if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoReco
 // v18（修正2・修正3）: 開始前の案内は「スマホを空に向けてください」に統一し
 // （「真上の」「屋外で」は廃止）、画面中央へ大きく出す。開始（空ロック）と
 // 同時に中央表示を外して以降の文案へ切り替える＝案内文は開始とともに消える。
-phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
+phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?(_effAnim==='snowzenith'?'✨ 雪が空へ登っていきます':'まもなく サンタがやってきます'):''; // v35: Cコースではサンタ周回が無いため案内文だけコース別にする（A・Bの文案は無変更）
 phaseEl.classList.toggle('promptCenter',!skyLocked);
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
 var videoStateTxt=VIDEO_SUSPENDED?'動画：中止中':({recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''); // v11（修正1）／v12（修正1）: 中止中はその旨を明示する
