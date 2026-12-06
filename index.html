@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v67（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v68（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -620,7 +620,7 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
   nightSkyMesh.visible=s>0.01;
 }
 
-// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v67） ----------
+// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v68） ----------
 // チャッピー更新版の GLB アニメーション（snow-jewel-c-finale-ar.glb、
 // 同名差し替え。55.417秒・クリップ名「Snow Jewel C Finale AR」・
 // 5,011トラック）を、Cコース選択時だけ読み込んで再生する。旧版
@@ -897,7 +897,7 @@ function loadSnowJewel(){ // Cコース選択時にだけ呼ぶ（初期表示�
           if(!clip){ snowJewelState='failed'; return; }
           expandSnowJewelField(model,clip); // v47: 森と登場要素の配置を放射拡大する（木の高さ・形は変えない。寸法はリグの一様スケール 0.5661 が決める）
           // v43: 新しいGLBにもノード単位の追加スケールはかけない（旧版の雪原XZ×0.8は適用しない）。
-          model.position.y=-0.68732+10.0/SNOW_JEWEL_SCALE; // v67: ユーザー確定仕様。カメラ原点＝開始時の足元（目線-1.4m）、スノーフィールドは原点から+10m、横方向のずらしなし
+          model.position.y=-0.68732+5.0/SNOW_JEWEL_SCALE; // v68: ユーザー確定仕様。カメラ原点＝開始時の足元（目線-1.4m）、スノーフィールドは原点から+5m、横方向のずらしなし
           snowJewelRig.add(model);
           snowJewelMixer=new THREE.AnimationMixer(model);
           snowJewelClipDur=clip.duration||17;
