@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v37（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v37.1（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -107,6 +107,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 ============================================================ -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" integrity="sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/meshopt_decoder.js" integrity="sha384-Ua4+miEfAhtQpWvzgEohUG5UfbDPgyuYVVT+sgb2QvRC3fjACMsy7LV3Zoxnv2xf" crossorigin="anonymous"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -614,10 +615,17 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 
 // ---------- Cコース専用アニメーション「Snow Jewel Christmas」（v37） ----------
 // チャッピー修正版の GLB アニメーション（snow-jewel-christmas-ar.glb、
-// 26,326,136 bytes・17秒・クリップ名「Snow Jewel Christmas」）を、
+// 17秒・クリップ名「Snow Jewel Christmas」）を、
 // Cコース選択時だけ読み込んで再生する。旧版（Snow Zenith・エネルギーボール）は
 // 読み込まない（ファイル自体は残置）。A・Bコースと共通部（開始条件・
 // フォールバック等）には一切触れない。
+// 【v37.1】GLBは meshopt 圧縮版（5,337,440 bytes／元 26,326,136 bytes・
+// GitHub Webアップロード上限 25MB 超えのため）に置き換えた。圧縮は
+// EXT_meshopt_compression＋KHR_mesh_quantization を使うため、読み込み時は
+// MeshoptDecoder（three@0.128.0 の examples/js/libs・CDN＋SRI で読込）を
+// このGLB専用の GLTFLoader へ設定し、デコーダ初期化（MeshoptDecoder.ready）
+// の完了を待ってから読み込む。デコーダが使えない場合は failed として
+// 従来の周回（orbit）へフォールバックする（接続は従来の failed 経路のまま）。
 // 【流れ（プレビュー動画で確認）】降雪 → トナカイ登場×3回（フラッシュ付き）で
 // ヒーローツリーの飾りが3段階（Three ornament passes 1/2/3）に増える →
 // 最後にサンタ登場と木の先端の星（Final star）で締める。全編17秒。
@@ -668,9 +676,18 @@ function anchorSnowJewelRig(){ // 開始時点のカメラ位置の足元（雪�
 function loadSnowJewel(){ // Cコース選択時にだけ呼ぶ（初期表示・他コースでは読み込まない）
   if(snowJewelState==='loading'||snowJewelState==='ready'||snowJewelState==='playing'||snowJewelState==='done')return;
   if(typeof THREE.GLTFLoader==='undefined'){ snowJewelState='failed'; return; }
+  // v37.1: 圧縮GLB（EXT_meshopt_compression）の復号には MeshoptDecoder が必須。
+  // デコーダ未読込・未対応の場合は読み込みを諦め、従来の周回へフォールバックする。
+  if(typeof MeshoptDecoder==='undefined'||!MeshoptDecoder.supported){ snowJewelState='failed'; if(window.console)console.warn('MeshoptDecoder が使えないため Snow Jewel Christmas を中止し、従来の周回へフォールバックします'); return; }
   snowJewelState='loading';
-  try{
-    new THREE.GLTFLoader().load(ASSET_BASE+SNOW_JEWEL_FILE,
+  // デコーダの初期化（WASMコンパイル）完了を待ってから読み込む。初期化に
+  // 失敗した場合も failed にして従来の周回へフォールバックする。
+  MeshoptDecoder.ready.then(function(){
+    if(snowJewelState!=='loading')return;
+    try{
+      var sjLoader=new THREE.GLTFLoader();
+      sjLoader.setMeshoptDecoder(MeshoptDecoder); // デコーダはこのローダーだけに設定する（そり等の既存GLB読み込み経路には影響させない）
+      sjLoader.load(ASSET_BASE+SNOW_JEWEL_FILE,
       function(gltf){
         try{
           var model=gltf.scene;
@@ -690,7 +707,8 @@ function loadSnowJewel(){ // Cコース選択時にだけ呼ぶ（初期表示�
       },
       undefined,
       function(err){ snowJewelState='failed'; if(window.console)console.warn('Snow Jewel Christmas GLB読み込み失敗→従来の周回へフォールバック',err); });
-  }catch(e){ snowJewelState='failed'; }
+    }catch(e){ snowJewelState='failed'; }
+  }).catch(function(err){ snowJewelState='failed'; if(window.console)console.warn('MeshoptDecoder 初期化失敗→従来の周回へフォールバック',err); });
 }
 function startSnowJewel(){ // 足元へアンカーして頭から1回再生する
   if(snowJewelState!=='ready'&&snowJewelState!=='done')return false;
