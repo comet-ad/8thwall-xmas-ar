@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v38（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v39（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -207,12 +207,14 @@ var selectedCourse=''; // v33: コース選択値（'A'／'B'／'C'、未選択�
 //   candy: 実測 x0.193〜0.786／y0.431〜0.794
 //   snow : 実測 x0.188〜0.812／y0.405〜0.734
 var COURSE_CONFIG={
-  A:{anim:'skyorbit',frame:'image',frameImg:'01_pink_ribbon.png',santaImg:'pink_santa_giving-alpha.png',box:{x0:0.191,y0:0.348,x1:0.805,y1:0.698}},
+  A:{anim:'orbit',frame:'image',frameImg:'01_pink_ribbon.png',santaImg:'pink_santa_giving-alpha.png',box:{x0:0.191,y0:0.348,x1:0.805,y1:0.698}},
   B:{anim:'masthead',frame:'image',frameImg:'02_candy_party.png',santaImg:'candy_santa_giving-alpha.png',box:{x0:0.178,y0:0.416,x1:0.801,y1:0.809}},
   C:{anim:'snowjewel',frame:'image',frameImg:'03_snow_jewel.png',santaImg:'snow_santa_giving-alpha.png',box:{x0:0.173,y0:0.390,x1:0.827,y1:0.749}}
 };
 // v38: Aコースのアニメーションを Santa Sky Orbit GLB（'skyorbit'）へ差し替え、
 // Bコースは題字マーカー起動＋Masthead GLB（'masthead'）にした。Cは 'snowjewel' のまま。
+// v39: A は実機でそりが出なかったため実効動作を従来の 'orbit' へ戻し、替えるのは
+// そりチームの CG だけにした（下記 v39 ブロック loadSkyTeamCg）。'skyorbit' 経路は残置・不使用。
 function courseConfig(){ return COURSE_CONFIG[selectedCourse]||COURSE_CONFIG.A; }
 // v34: コース素材の遅延読み込み。ページ初期表示では読み込まず、コース選択後に
 // そのコースのフレームとサンタだけを読み始める（selectCourse → preloadCourseAssets）。
@@ -886,6 +888,8 @@ function resetSnowJewelRun(){ // 「もう一度見る」用: 次の animate で
 // チャッピー制作GLB 'Santa Sky Orbit AR'（15.5秒）を、現行の「そりチームGLB＋
 // Canvasの帯」の代わりに再生する。読み込みはAコース選択時のみ。失敗したら
 // 従来の周回演出へフォールバックする（animate 側で 'orbit' へ読み替える）。
+// v39: 本経路は A では不使用（残置）。A の実効動作は従来 'orbit' へ戻し、
+// 替えるのはそりチームの CG だけ（下の v39 ブロック loadSkyTeamCg）。
 // 【GLB実測（バイナリ解析）】
 //  ・周回編隊（そり＋トナカイ）の軌道は GLB原点を中心に半径約4.95、高度
 //    y≒7.9〜8.7（中心 約8.4）。編隊は 0〜2.6秒で現れ、約2.5〜9.5秒で周回し、
@@ -938,6 +942,140 @@ function startSkyOrbit(){
   skyOrbitFrameFired=false;
 }
 function resetSkyOrbitRun(){ skyOrbitStarted=false; skyOrbitFrameFired=false; if(skyOrbitAction){ try{ skyOrbitAction.stop(); }catch(e){} } if(skyOrbitState==='playing')skyOrbitState='ready'; }
+
+// ---------- Aコース: そりチームCGの差し替え（v39） ----------
+// 【経緯】v38 は Santa Sky Orbit GLB 全体を再生する方式にしたが、実機で
+// そりが出現しなかった。v39 では A の実効動作を v37.2 以前の 'orbit'
+// （コード駆動の周回＋光の帯＋エネルギーボール→フレーム）へ戻し、
+// 替えるのは「そりチームの CG だけ」とする（ユーザー指示）。
+// 【クリップ解析（GLBバイナリ解析＋three r128 ハーネスで実測）】
+//  ・グループ自身（'Sleigh and reindeer • orbital flight'、子孫117ノード）
+//    へのチャンネルは position／quaternion／scale 各1本のみ。これが
+//    GLB 内蔵の周回経路（半径 4.95〜6.50、y 7.89〜10.84）・向き・
+//    出現ゲート（scale は t≲2.5 と t≳9.5 で 0）であり、従来演出の
+//    コード駆動（santaGroup の位置・姿勢）と競合する。
+//  ・子孫117ノードは全て position＋scale チャンネルを持ち、36ノードに
+//    quaternion もある。ただし可視区間（t≈2.6〜9.5）では position の
+//    共通 X オフセットは 0・scale は一定で、実質は内部の小運動
+//    （サンタのストライドの上下動・腕・髭など）のみ。区間外では共通 X が
+//    -4（開始前）／+32（終了後）へ滑り scale が 0 になるため、クリップを
+//    そのままコード駆動下でループ再生すると編隊が消えたり横滑りする。
+//  ・従来チーム（santa-sleigh-team.glb／個別GLB reindeer・sleigh・santa）
+//    はアニメーションを一切持たず、動きは全てコード駆動だった。
+// 【方針】以上から、クリップは再生せず、可視区間の中央 t=6.0 秒の姿勢を
+// 静止ポーズとして焼き込んでグループだけを取り出し、グループ自身の
+// トランスフォームは破棄して恒等にする。配置・向き・大きさは従来どおり
+// santaGroup（コード駆動）が決める。
+// 【寸法（実測）】焼き込んだ編隊の前後長（そり中心→トナカイ中心方向への
+// バウンディングボックス射影幅）は 6.745、そり中心はグループ原点付近
+// (0.07,0.18,-0.01)、前方向は (0.58,0,-2.56) 方向。従来チーム
+// santa-sleigh-team.glb は前後長 3.60・+X が前方・そり中心は原点付近
+// (-0.01,0.21,0)。よって スケール = 3.60 / 前後長 ≒ 0.534、
+// ヨー = atan2(dz,dx) ≒ -1.348 で前方向を +X へ合わせ、そり中心が
+// santaGroup 原点に来るようラッパーを寄せる（数値は読み込み時に実測
+// から再計算するので、ここに書いた値は実測記録）。
+// 読み込みは A コース選択時のみ。失敗時は従来モデル
+// santa-sleigh-team.glb へフォールバックし、それも失敗したら従来の
+// 個別GLB／プリミティブ表示のまま体験を継続する。
+var TEAM_CG_FILE='santa-sky-orbit-ar.glb';
+var TEAM_CG_FALLBACK_FILE='santa-sleigh-team.glb';
+var TEAM_CG_POSE_T=6.0; // 可視区間（約2.6〜9.5秒）の中央
+var TEAM_CG_TARGET_LEN=3.60; // 従来チーム（santa-sleigh-team.glb）の前後長
+var teamCgState='idle'; // idle | loading | ready | fallback | failed
+var teamCgWrap=null;
+function teamCgFindGroup(scene){
+  for(var i=0;i<scene.children.length;i++){
+    var nm=(scene.children[i].name||'').replace(/[^a-z]/gi,'').toLowerCase();
+    if(nm.indexOf('sleighandreindeer')===0)return scene.children[i];
+  }
+  return null;
+}
+function applyTeamCgVisibility(){ // CG差し替えが有効な間、従来チーム側（プリミティブ＋個別GLB差し替え分）を隠す
+  if(teamCgState!=='ready'&&teamCgState!=='fallback')return;
+  var parts=santaGroup.userData.parts;
+  if(parts){ parts.sleigh.visible=false; parts.santa.visible=false; parts.reindeer.forEach(function(r){ r.visible=false; }); }
+  santaGroup.children.forEach(function(c){ if(c.userData&&c.userData.legacyTeamPart)c.visible=false; });
+  if(teamCgWrap)teamCgWrap.visible=true;
+}
+function installTeamCg(wrap){
+  teamCgWrap=wrap;
+  santaGroup.add(wrap);
+  applyTeamCgVisibility();
+}
+function loadSkyTeamCg(){
+  if(teamCgState!=='idle')return;
+  if(typeof THREE==='undefined'||typeof THREE.GLTFLoader==='undefined'){ loadTeamCgFallback(); return; }
+  teamCgState='loading';
+  new THREE.GLTFLoader().load(ASSET_BASE+TEAM_CG_FILE,
+    function(gltf){
+      try{
+        var grp=teamCgFindGroup(gltf.scene);
+        var clip=gltf.animations&&gltf.animations[0];
+        if(!grp||!clip){ loadTeamCgFallback(); return; }
+        // t=6.0秒の姿勢を焼き込む（クリップ自体は再生しない）
+        var mixer=new THREE.AnimationMixer(gltf.scene);
+        mixer.clipAction(clip).play();
+        mixer.setTime(TEAM_CG_POSE_T);
+        gltf.scene.updateMatrixWorld(true);
+        // そり／トナカイの中心を、グループ自身の変換を除いた局部座標で取る
+        var sleighSub=null, deerSub=null;
+        grp.children.forEach(function(c){
+          if((c.name||'').indexOf('Cranberry')>=0)sleighSub=c;
+          if((c.name||'').indexOf('Seven_reindeer')>=0)deerSub=c;
+        });
+        if(!sleighSub||!deerSub){ loadTeamCgFallback(); return; }
+        var inv=new THREE.Matrix4().copy(grp.matrixWorld).invert();
+        var cs=new THREE.Box3().setFromObject(sleighSub).getCenter(new THREE.Vector3()).applyMatrix4(inv);
+        var cd=new THREE.Box3().setFromObject(deerSub).getCenter(new THREE.Vector3()).applyMatrix4(inv);
+        // グループ自身のトランスフォーム（GLB内蔵の周回経路・向き・出現ゲート）は破棄して恒等にする
+        if(grp.parent)grp.parent.remove(grp);
+        grp.position.set(0,0,0); grp.quaternion.identity(); grp.scale.set(1,1,1);
+        grp.updateMatrixWorld(true);
+        var bb=new THREE.Box3().setFromObject(grp);
+        var dx=cd.x-cs.x, dz=cd.z-cs.z;
+        var dl=Math.sqrt(dx*dx+dz*dz)||1; dx/=dl; dz/=dl;
+        var minP=1e9, maxP=-1e9;
+        [[bb.min.x,bb.min.z],[bb.min.x,bb.max.z],[bb.max.x,bb.min.z],[bb.max.x,bb.max.z]].forEach(function(c){
+          var p=c[0]*dx+c[1]*dz; if(p<minP)minP=p; if(p>maxP)maxP=p;
+        });
+        var len=(maxP-minP)||1;
+        var s=TEAM_CG_TARGET_LEN/len;
+        var yaw=Math.atan2(dz,dx);
+        var wrap=new THREE.Group();
+        wrap.rotation.y=yaw;
+        grp.scale.setScalar(s);
+        wrap.add(grp);
+        var anchor=new THREE.Vector3(cs.x*s,cs.y*s,cs.z*s).applyEuler(new THREE.Euler(0,yaw,0));
+        wrap.position.copy(anchor).multiplyScalar(-1); // そり中心を santaGroup 原点へ
+        teamCgState='ready';
+        installTeamCg(wrap);
+      }catch(e){ loadTeamCgFallback(); }
+    },
+    undefined,
+    function(){ loadTeamCgFallback(); });
+}
+function loadTeamCgFallback(){ // 従来モデル santa-sleigh-team.glb（+Xが前方・そり中心は原点付近、そのままの寸法）
+  if(teamCgState==='ready'||teamCgState==='fallback')return;
+  if(typeof THREE==='undefined'||typeof THREE.GLTFLoader==='undefined'){ teamCgState='failed'; return; }
+  teamCgState='loading';
+  new THREE.GLTFLoader().load(ASSET_BASE+TEAM_CG_FALLBACK_FILE,
+    function(gltf){
+      try{
+        var root=gltf.scene;
+        root.updateMatrixWorld(true);
+        var sb=new THREE.Box3(), found=false;
+        root.traverse(function(o){ if(o.isMesh&&(o.name||'').indexOf('Sleigh')===0){ sb.expandByObject(o); found=true; } });
+        var cs=found?sb.getCenter(new THREE.Vector3()):new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3());
+        var wrap=new THREE.Group();
+        root.position.copy(cs).multiplyScalar(-1); // そり中心を santaGroup 原点へ
+        wrap.add(root);
+        teamCgState='fallback';
+        installTeamCg(wrap);
+      }catch(e){ teamCgState='failed'; }
+    },
+    undefined,
+    function(){ teamCgState='failed'; });
+}
 
 // ---------- Bコース: 題字マーカー起動＋Masthead GLB（v38） ----------
 // チャッピー制作GLB 'Nagasaki Masthead AR'（25.46秒）を、題字ターゲットの
@@ -1092,7 +1230,7 @@ var r1=makeReindeer(true); r1.position.set(2.15,0.05,0.38); g.add(r1);
 var r2=makeReindeer(false); r2.position.set(2.15,0.05,-0.42); g.add(r2);
 // ハーネスの光
 var hg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.85,0,0.3),new THREE.Vector3(1.65,0.05,0.38),new THREE.Vector3(0.85,0,-0.3),new THREE.Vector3(1.65,0.05,-0.42)]);
-g.add(new THREE.LineSegments(hg,new THREE.LineBasicMaterial({color:0xffe27a})));
+var harnessLine=new THREE.LineSegments(hg,new THREE.LineBasicMaterial({color:0xffe27a})); harnessLine.userData.legacyTeamPart=true; g.add(harnessLine); // v39: CG差し替え時は編隊と一緒に隠す
 g.scale.setScalar(0.85);
 g.userData.parts={sleigh:sleighPart,santa:santa,reindeer:[r1,r2]}; // GLB差し替え用参照
 return g;
@@ -1756,16 +1894,19 @@ function loadModel(key,onLoaded){
 loadModel('reindeer',function(src){
   santaGroup.userData.parts.reindeer.forEach(function(slot,i){
     var m=fitModel(i===0?src:src.clone(true),1.9);
-    m.position.copy(slot.position); santaGroup.add(m); slot.visible=false;
+    m.position.copy(slot.position); m.userData.legacyTeamPart=true; santaGroup.add(m); slot.visible=false;
   });
+  applyTeamCgVisibility(); // v39: CG差し替え済みなら、後から着いた従来GLBも隠す
 });
 loadModel('sleigh',function(src){
   var slot=santaGroup.userData.parts.sleigh;
-  var m=fitModel(src,2.0); m.position.copy(slot.position); santaGroup.add(m); slot.visible=false;
+  var m=fitModel(src,2.0); m.position.copy(slot.position); m.userData.legacyTeamPart=true; santaGroup.add(m); slot.visible=false;
+  applyTeamCgVisibility(); // v39: CG差し替え済みなら、後から着いた従来GLBも隠す
 });
 loadModel('santa',function(src){
   var slot=santaGroup.userData.parts.santa;
-  var m=fitModel(src,1.5); m.position.copy(slot.position); santaGroup.add(m); slot.visible=false;
+  var m=fitModel(src,1.5); m.position.copy(slot.position); m.userData.legacyTeamPart=true; santaGroup.add(m); slot.visible=false;
+  applyTeamCgVisibility(); // v39: CG差し替え済みなら、後から着いた従来GLBも隠す
   var face=fitModel(src.clone(true),1.7); face.rotation.y=-Math.PI/2; santaFace.add(face); santaFacePrim.visible=false; // 題字から顔を出す側も同じモデルで差し替え／v07（修正3）: GLBサンタの正面(+X)を題字の正面(+Z＝カメラ側)へ向ける
 });
 // プレゼントBOX（題字演出側）: コンテナの中身だけ差し替え、タップ判定・脈動はコンテナ側で従来どおり
@@ -1921,7 +2062,7 @@ function selectCourse(course){
   selectedCourse=course;
   document.getElementById('choiceOverlay').style.display='none';
   preloadCourseAssets(course); // v34: 選択したコースのフレーム／サンタだけを読み始める（初期表示では読まない）
-  if(course==='A')loadSkyOrbit(); // v38: Aコース専用GLB（Santa Sky Orbit）は選択時にだけ読み込み始める
+  if(course==='A')loadSkyTeamCg(); // v39: A選択時にだけ、そりチームCG差し替え用GLBを読み込み始める
   if(course==='B'){ loadMastheadGlb(); var mb=document.getElementById('mastheadBtn'); if(mb)mb.style.display=''; } // v38: Bコース専用GLB（題字）も選択時にだけ読み込む。題字ボタンはB選択時だけ出す（手動開始用）
   if(course==='C')loadSnowJewel(); // v35: Cコース専用GLBは選択時にだけ読み込み始める
   beginExperience();
