@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v39（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v40（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -1460,6 +1460,11 @@ var photoSantaActive=false; // v10（追加指示）: 写真保存後に画面�
 // 生成ログは assets/image-targets/GENERATION-v09.md を参照。
 // imagePath はページURL基準で解決される（公式APIリファレンス）ため、
 // configure 時には絶対URLへ書き換えて解決基準の曖昧さを排除する。
+// v40: ユーザー要望「題字が画面の約1/10の大きさに写ったら起動」で第6ターゲット
+// （small: 題字全体を約1/8へ縮小→拡大し、粗い字画だけを残した変種）を追加した。
+// アプリ側コードに検出サイズの下限ゲートは無く、検出可否は全てエンジン側の
+// 特徴照合で決まる（エンジンに感度・解像度の指定項目は無いことを実バイナリで
+// 確認済み）。生成ログは assets/image-targets/GENERATION-v10.md を参照。
 var MASTHEAD_IMAGE_URL='./assets/nagasaki-shimbun-masthead.jpg'; // 253×624・縦長（ユーザー提供）／v03: サイトルート基準
 var MASTHEAD_TARGET_NAME='nagasaki-shimbun-masthead'; // 既存ターゲット（パディング版）
 var MASTHEAD_TARGET_JSON_URL='./image-targets/nagasaki-shimbun-masthead.json';
@@ -1478,7 +1483,13 @@ var MASTHEAD_TARGETS=[ // 登録する全ターゲット（name は各JSONの na
   // 帯で検出された場合は扉・サンタを帯の中の題字位置に合わせて出現させる。
   // 数値は切り出し幾何からの実測（GENERATION-v09.md）。hFrac は帯の高さに対する
   // パネル高さの比（1054/1872）。
-  {name:'nagasaki-shimbun-masthead-band', url:'./image-targets/nagasaki-shimbun-masthead-band.json', hFrac:0.5633, aspect:0.4348, offX:0.0474, offY:-0.1917}
+  {name:'nagasaki-shimbun-masthead-band', url:'./image-targets/nagasaki-shimbun-masthead-band.json', hFrac:0.5633, aspect:0.4348, offX:0.0474, offY:-0.1917},
+  // v40（小サイズ変種）: 題字全体を約1/8（96×237）へ縮小してから 759×1872 へ
+  // 戻し、細部を落として大きな字画の構造だけを残したターゲット。小さく写った
+  // 状態でもカメラ映像に残る粗い特徴と照合しやすくする狙い。幾何は full と同一
+  // （題字全体・hFrac:1）。文書形式・luminance幅480は full と同じ実績形式で、
+  // 形式不正による configure 全体への波及リスクを避けた（GENERATION-v10.md）。
+  {name:'nagasaki-shimbun-masthead-small', url:'./image-targets/nagasaki-shimbun-masthead-small.json', hFrac:1, aspect:0.4054}
 ];
 // hFrac = そのターゲット平面の高さに対する題字本体の高さの比。
 // core は題字中央部（縦1012/1872）だけが平面なので、全体を覆うには 1872/1012 倍が必要。
@@ -3511,7 +3522,7 @@ if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoReco
 // v18（修正2・修正3）: 開始前の案内は「スマホを空に向けてください」に統一し
 // （「真上の」「屋外で」は廃止）、画面中央へ大きく出す。開始（空ロック）と
 // 同時に中央表示を外して以降の文案へ切り替える＝案内文は開始とともに消える。
-phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : (selectedCourse==='B'&&!skyLocked)?'長崎新聞の題字をカメラに映してください' : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?(_effAnim==='snowjewel'?'✨ 森にクリスマスの飾りが増えていきます':'まもなく サンタがやってきます'):''; // v37: Cコースの案内文は新しい流れ（トナカイ登場で飾りが増える）に合わせて差し替え（旧文案「雪が空へ登っていきます」は流れに合わないため廃止。A・Bの文案は無変更）
+phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : (selectedCourse==='B'&&!skyLocked)?'長崎新聞（紙面）の題字をカメラに映してください' : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?(_effAnim==='snowjewel'?'✨ 森にクリスマスの飾りが増えていきます':'まもなく サンタがやってきます'):''; // v37: Cコースの案内文は新しい流れ（トナカイ登場で飾りが増える）に合わせて差し替え（旧文案「雪が空へ登っていきます」は流れに合わないため廃止。A・Bの文案は無変更）／v40: Bの案内文を新聞（紙面）前提の文案「長崎新聞（紙面）の題字をカメラに映してください」へ更新
 phaseEl.classList.toggle('promptCenter',!skyLocked);
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
 var videoStateTxt=VIDEO_SUSPENDED?'動画：中止中':({recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''); // v11（修正1）／v12（修正1）: 中止中はその旨を明示する
