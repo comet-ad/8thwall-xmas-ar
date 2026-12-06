@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v17（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v33（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -17,6 +17,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #c{position:fixed;inset:0;display:block}
 #ui{position:fixed;left:12px;top:12px;color:#fff;text-shadow:0 1px 4px #000;z-index:10;pointer-events:none}
 #ui h1{font-size:18px;margin:0 0 4px} #ui p{font-size:12px;margin:2px 0;opacity:.9}
+/* v18（修正2）: 開始前の案内文「スマホを空に向けてください」は画面中央へ大きく出す。開始したらクラスを外し、通常の左上表示へ戻す（文言も開始と同時に切り替わる） */
+#phase.promptCenter{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12;font-size:21px;font-weight:700;opacity:1;white-space:nowrap;background:rgba(5,14,40,.5);padding:14px 24px;border-radius:999px}
 #gyro{position:fixed;right:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#e63946;color:#fff}
 #mastheadBtn{position:fixed;left:12px;bottom:14px;z-index:10;padding:10px 14px;border:0;border-radius:999px;background:#1d4ed8;color:#fff}
 #giftHint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:27;display:none;padding:10px 16px;border-radius:999px;background:rgba(198,18,45,.92);color:#fff;font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap}
@@ -35,6 +37,12 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #startOverlay h1{font-size:26px;margin:0 0 10px} #startOverlay p{font-size:14px;margin:4px 0;opacity:.92}
 #startOverlay small{font-size:11px;opacity:.7;margin-top:14px;line-height:1.6}
 #startBtn{margin-top:20px;padding:14px 34px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:17px}
+/* v33: コース選択（A／B／C）オーバーレイ。「ARをはじめる」押下後に表示し、選ぶまで経験は開始しない。見た目はフォトフレームと同じゆめかわピンク基調 */
+#choiceOverlay{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,10,28,.88);color:#fff;text-align:center;padding:24px}
+#choiceOverlay h1{font-size:24px;margin:0 0 8px} #choiceOverlay p{font-size:14px;margin:4px 0;opacity:.92}
+.choiceBtns{display:flex;gap:16px;margin-top:18px}
+.choiceBtn{width:88px;height:88px;border:3px solid #FF9FBF;border-radius:50%;background:#FFF9FB;color:#d6336c;font-size:32px;font-weight:700;box-shadow:0 4px 16px rgba(255,159,191,.45);cursor:pointer}
+.choiceBtn:active{background:#FFC7DD}
 /* v15（追加指示）: 「もう一度見る」は下部では顔イラスト等の背面に隠れるため、上部の空き帯へ移す。最上段は #ui（左）と #muteBtn（右）、11.2vh帯はフレームのタイトル・副題、18%帯はトーストが使うので、それらと重ならない 24vh の中央に置き、z-index 29 で前面に出す（startOverlay の30よりは下） */
 #holdBtns{position:fixed;left:50%;top:24vh;transform:translateX(-50%);z-index:29;display:none;gap:10px}
 #holdBtns button{padding:10px 18px;border:0;border-radius:999px;background:rgba(20,40,90,.9);color:#fff;font-size:14px}
@@ -97,15 +105,14 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <body>
 <canvas id="c"></canvas>
 <div id="ui">
-<h1>🎄 メリークリスマス AR（プレビュー）</h1>
-<p>ドラッグ／スワイプで見回せます。スマホを空に向けるイメージでご覧ください。</p>
+<h1>🎄 メリークリスマス AR</h1>
 <p id="phase">スマホを空に向けてください</p>
 <p id="status" style="font-size:11px;opacity:.75;display:none"></p>
 </div>
 <button id="gyro">ジャイロを許可</button>
 <button id="muteBtn">🔊 BGM</button>
 <button id="mastheadBtn">題字デモ開始</button>
-<div id="giftHint">🎁 プレゼントBOXをタップすると長崎新聞HPへ</div>
+<div id="giftHint">🎁 プレゼントを受け取ってね</div>
 <div id="recInd">● 撮影中</div>
 <button id="videoBtn">🎬 動画を見る</button>
 <div id="videoUI"><video id="recVideo" controls playsinline></video><p>撮影した動画</p><a id="videoSave" href="#" download="nagasaki-xmas-ar.mp4">保存</a><button id="videoDelete">削除</button><button id="videoClose">閉じる</button></div>
@@ -131,6 +138,12 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <p>スマホを空に向けると、雪と光のクリスマスが始まります</p>
 <button id="startBtn">ARをはじめる</button>
 <small>カメラの使用を許可してください。周囲の安全を確認してから遊んでください。</small>
+</div>
+<!-- コース選択（v33）: 「ARをはじめる」の後、A／B／C のいずれかを選ぶまで経験は開始しない。アニメーションとフォトフレームは選択値で分岐する（現時点では全コースに既存の内容を割り当てたプレースホルダー） -->
+<div id="choiceOverlay">
+<h1>コースを選んでください</h1>
+<p>コースによってアニメーションとフォトフレームが変わります</p>
+<div class="choiceBtns"><button class="choiceBtn" id="choiceA">A</button><button class="choiceBtn" id="choiceB">B</button><button class="choiceBtn" id="choiceC">C</button></div>
 </div>
 
 <script>
@@ -170,19 +183,35 @@ var xrStartRequested=false; // エンジン到着前に開始ボタンが押さ�
 var xrStarted=false;        // XRパイプラインの onStart が実際に到着したか（v05）
 var xrWatchdogTimer=null;   // onStart 未着を検出するタイマー（v05）
 var xrNoticeText='', xrNoticeUntil=0; // ガイド文の一時上書き（v05: エラー案内用）
-var experienceStarted=false; // 「ARをはじめる」押下済み
+var experienceStarted=false; // コース選択済み（経験開始済み）。v33: 従来の「ARをはじめる」押下ではなく、コース選択のタイミングで立つ
 var expStartTime=0;
-var skyLocked=false, skyLockTimer=0; // 空ロック（§5.4）
+var selectedCourse=''; // v33: コース選択値（'A'／'B'／'C'、未選択は ''）。選ぶまで経験は開始しない
+// v33: コース別の割り当て表。アニメーション（anim）とフォトフレーム（frame）は選択値で切り替わる。
+// 現時点では全コースに既存のアニメーション（orbit）と既存フレーム（yumekawa）を割り当てたプレースホルダー。
+// コース別の素材・アニメーション案が届いたら、この表と各分岐先（animate の switch／paintFrameForCourse）を差し替える。
+var COURSE_CONFIG={
+  A:{anim:'orbit',frame:'yumekawa'},
+  B:{anim:'orbit',frame:'yumekawa'},
+  C:{anim:'orbit',frame:'yumekawa'}
+};
+function courseConfig(){ return COURSE_CONFIG[selectedCourse]||COURSE_CONFIG.A; }
+var skyLocked=false, skyUpSince=0, skyDownSince=0, skyUpAccumSec=0;
+var viewElev=0; // v29: 視線仰角（rad）のグローバル宣言。animateBodyInner と updateNightSky の双方が使う // 空ロック（§5.4）／v21: 累積加算の skyLockTimer を廃止し、上向き継続の開始時刻 skyUpSince（performance.now系の単調時刻・ms、0=無効）に置き換え／v22: 脱落猶予用の skyDownSince（ms、0=「切」継続なし）と、第2経路の累計 skyUpAccumSec（秒）を追加／v23: 累計は減衰させず単調増加（リセットは仕切り直し時のみ）とし、切り分け用に skyUpMaxElapsed（今のセッションで到達した上向き継続の最大値・秒）と skyUpToggleCount（上向き状態の切替回数）を追加
+var skyUpMaxElapsed=0, skyUpToggleCount=0; // v23: ?debug=1 表示専用の観測値（上向き継続の最大値・秒／上向き状態の切替回数）
+var animateFrameCount=0; // v26: ?debug=1 表示専用の観測値（animate の実行回数。ループが回っているかどうかの切り分け用）
+var animateBodyLastRun=0; // v27: 本体（animateBody）の最終実行時刻（performance.now・ms）。rAF と XR8 パイプラインからの二重駆動を防ぐガード用（本体の冒頭で駆動元を問わず毎回更新する）
+var pipelineDriveCount=0; // v27: ?debug=1 表示専用の観測値（パイプライン経由で本体が駆動された回数。AR中に増えていれば移設した駆動経路が生きている）
+var lastJsError=''; // v28: ?debug=1 表示専用の観測値（直近のJSエラーの「メッセージ＋行番号」を保持する。無ければ空＝表示は「なし」）
+window.addEventListener('error',function(ev){ try{ lastJsError=String((ev&&ev.message)||'error')+((ev&&ev.lineno)?(' @'+ev.lineno+'行'):''); }catch(_e){} }); // v28: ページ全体の未捕捉エラーを記録する（animateBody 内の例外は本体ラッパーの catch 側でも記録する）
 var mastheadTargetDataList=[]; // Image Targetデータ群（fetchで先読み・v06で複数化）
 var mastheadDemoOverride=false; // ボタン発動デモをXRでも表示するための上書きフラグ（v06）
-// --- 空ゲート（v06・修正1／v08で開始判定のみに確定） ---
+// --- 空セグメンテーション（v06・修正1／v08で開始判定のみに確定／v18・修正3で開始条件から除外） ---
 // Sky Segmentation の空マスク（onUpdate の layers.sky.texture）を小さなFBOへ
-// 描いて読み戻し、空の割合を近似する。公式に割合を返すAPIが無いための代替手段で、
-// 精度・夜空での挙動は実機未確認（限界は納品返却に明記）。
+// 描いて読み戻し、空の割合を近似する。公式に割合を返すAPIが無いための代替手段。
+// v18（修正3）: 屋内でも開始できるよう、空の割合は開始判定に使わない（状態表示
+// での参考表示にだけ使う）。開始のきっかけは「カメラが上向き」だけに置き換えた。
 var skyRatio=-1; // 空の割合 0..1（-1=未取得）
 var skySegSeen=false, skySegLastTime=0; // マスクが一度でも読めたか／最終取得時刻(ms)
-var SKY_RATIO_ON=0.25; // 開始判定の閾値（v08・修正1: 開始後の継続判定・一時停止は廃止）
-var skyLockAttempt=0; // ゲートが開始を阻み続けた累積時間（強制開始の判定用）
 
 function addToWorld(obj){ // XR移行後は XR シーンへ、移行前は自前シーンへ追加
   if(xrSceneObj&&xrSceneObj.scene)xrSceneObj.scene.add(obj); else scene.add(obj);
@@ -300,6 +329,7 @@ function skyProbePipelineModule(){
     onAttach:function(a){ if(a&&a.GLctx)initSkyProbe(a.GLctx); },
     onStart:function(a){ if(a&&a.GLctx)initSkyProbe(a.GLctx); },
     onUpdate:function(u){
+      driveAnimateFromPipeline(); // v27: AR中はページ側 rAF が止まるため、生きているこのパイプラインから本体を駆動する（プローブ本体の250ms間引きより前に、毎フレーム呼ぶ）
       var nowMs=performance.now();
       if(nowMs-skyProbe.lastTry<250)return; skyProbe.lastTry=nowMs;
       try{
@@ -382,7 +412,11 @@ var moonLight=new THREE.DirectionalLight(0xffffff,0.7); moonLight.position.set(-
 // スマホを約80°上へ向けた時、周回と文字が視界の中心で動いて見える。
 // 雪と結晶は rig に入れず頭上の世界空間に配置し、真下への落下を保つ。
 var SKY_RIG_TILT=58*Math.PI/180;
-var SKY_LOCK_ELEV=1.05; // 空ロックの仰角 ≒60°（中心80°の手前で開始する）
+var SKY_LOCK_ELEV=0.785; // 空ロックの仰角 ≒45°（v24: 実機で自然な姿勢の仰角47°前後に合わせ、中心80°の手前で開始する）
+var SKY_LOCK_ELEV_EXIT=0.61; // v20: ヒステリシスの下限 ≒35°（v24で50°から変更）（一度「上向き」に入ったら、この角度を下回るまで上向き扱いを続ける）
+var SKY_LOCK_HOLD=0.8; // ロックに必要な上向き継続時間（秒）。v21: 判定は時刻ベース（現在時刻−skyUpSince≧SKY_LOCK_HOLD*1000 ms）
+var SKY_LOCK_INSTANT_ELEV=1.134; // v23: 即時開始の仰角 ≒65°（v24で75°から変更）。どちらかの信号がこの角度以上になったフレームで即ロックする（真上付近は誤判定の余地が小さい）
+var skyUpState=false; // v20: ヒステリシス付きの「上向き」状態（入=45°／出=35°、v24で変更）
 var skyRig=new THREE.Group(); skyRig.position.set(0,0,6); skyRig.rotation.x=SKY_RIG_TILT; scene.add(skyRig);
 function addToSky(obj){ skyRig.add(obj); }
 
@@ -451,6 +485,83 @@ for(var i=0;i<n;i++){pos[i*3]=(Math.random()-0.5)*120;pos[i*3+1]=Math.random()*4
 var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3));
 skyRig.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.18,transparent:true,opacity:0.85})));
 })();
+
+// ---------- 夜空ドーム（v18・修正4） ----------
+// 屋内では上を向くと天井が映り、雪の世界観が崩れる。カメラが大きく上を
+// 向いた時（視線の仰角が高い時）だけ、天頂方向に夜空を被せて実写と差し替える。
+// 方式: カメラ初期位置 (0,0,6) を中心とする大きな球（内側から見る BackSide）
+// に、Canvas生成の夜空テクスチャ（深い青のグラデーション＋星空）を貼る。
+// テクスチャ側のアルファは「天頂で不透明・下がるほど透明」に作ってあり、
+// 実写との境はフェードで滑らかにつながる。全体の効き（material.opacity）は
+// 視線の仰角で 60°→80° の間を滑らかに ramp させ、80°以上で最大になる
+// （屋外の実空が見えている低い仰角では一切被らない）。
+// 球の +Y は orbitRig と同じ手順で gravUp へ毎フレーム一致させるため、
+// 「天頂」は開始時点の端末姿勢ではなく現実の真上と一致する。
+// 描画順: renderOrder=-10 で透明物の中で最初に描き、depthWrite はしない。
+// 雪（不透明・奥行きあり）と編隊・光の帯は夜空より手前に正しく重なる。
+var nightSkyRig=new THREE.Group(); nightSkyRig.position.set(0,0,6); scene.add(nightSkyRig);
+function makeNightSkyTexture(){
+  var W=1024,H=512,cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  var ctx=cv.getContext('2d');
+  // 地の色: 天頂（キャンバス上端）ほど深い紺、下へ行くほど少し明るい藍
+  var grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#02061a'); grad.addColorStop(0.35,'#071638');
+  grad.addColorStop(0.62,'#10295c'); grad.addColorStop(1,'#1b3a6e');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  // 天の川: 斜めの帯に沿って淡い点をばらまく
+  for(var i=0;i<2600;i++){
+    var bx=Math.random()*W, by=H*0.30+(bx/W-0.5)*H*0.55+(Math.random()-0.5)*H*0.16;
+    if(by<0||by>H)continue;
+    ctx.fillStyle='rgba(190,205,255,'+(0.02+Math.random()*0.06)+')';
+    ctx.beginPath(); ctx.arc(bx,by,0.6+Math.random()*1.1,0,6.2832); ctx.fill();
+  }
+  // 星: 天頂側ほど密に（y が小さいほど当たりやすい抽選）
+  for(var j=0;j<1500;j++){
+    var sx=Math.random()*W, sy=Math.pow(Math.random(),1.6)*H;
+    var r=Math.random();
+    var rad=r<0.92?0.7:1.1+Math.random()*0.9;
+    var a=0.35+Math.random()*0.65;
+    var tint=Math.random();
+    ctx.fillStyle=tint<0.72?('rgba(255,255,255,'+a+')'):(tint<0.88?('rgba(190,215,255,'+a+')'):('rgba(255,238,200,'+a+')'));
+    ctx.beginPath(); ctx.arc(sx,sy,rad,0,6.2832); ctx.fill();
+    if(r>=0.985){ // 明るい星には十字のきらめきを添える
+      ctx.strokeStyle='rgba(255,255,255,0.5)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(sx-rad*3.2,sy); ctx.lineTo(sx+rad*3.2,sy); ctx.moveTo(sx,sy-rad*3.2); ctx.lineTo(sx,sy+rad*3.2); ctx.stroke();
+    }
+  }
+  // アルファのフェード: 球面ではキャンバス上端=天頂・下端=真下に対応する。
+  // 仰角55°（上端から約99px）までは不透明、仰角15°（約213px）で透明になるよう
+  // destination-out で下側を抜く（境はグラデーションで滑らかに）。
+  var fade=ctx.createLinearGradient(0,100,0,214);
+  fade.addColorStop(0,'rgba(0,0,0,0)'); fade.addColorStop(1,'rgba(0,0,0,1)');
+  ctx.globalCompositeOperation='destination-out';
+  ctx.fillStyle=fade; ctx.fillRect(0,100,W,114);
+  ctx.fillStyle='rgba(0,0,0,1)'; ctx.fillRect(0,214,W,H-214);
+  ctx.globalCompositeOperation='source-over';
+  return new THREE.CanvasTexture(cv);
+}
+var nightSkyMat=new THREE.MeshBasicMaterial({map:makeNightSkyTexture(),side:THREE.BackSide,transparent:true,opacity:0,depthWrite:false,fog:false});
+var nightSkyMesh=new THREE.Mesh(new THREE.SphereGeometry(120,40,24),nightSkyMat);
+nightSkyMesh.renderOrder=-10; nightSkyMesh.frustumCulled=false; nightSkyMesh.visible=false;
+nightSkyRig.add(nightSkyMesh);
+var _skyX=new THREE.Vector3(), _skyZ=new THREE.Vector3(), _skyM=new THREE.Matrix4();
+function alignNightSkyRigToGravity(){ // nightSkyRig の +Y を重力の上へ一致させる（alignOrbitRigToGravity と同じ基底構成）
+  _skyX.crossVectors(_rigA,gravUp);
+  if(_skyX.lengthSq()<1e-6)_skyX.set(1,0,0); else _skyX.normalize();
+  _skyZ.crossVectors(_skyX,gravUp);
+  _skyM.makeBasis(_skyX,gravUp,_skyZ);
+  nightSkyRig.quaternion.setFromRotationMatrix(_skyM);
+}
+var NIGHTSKY_ELEV_LO=60*Math.PI/180, NIGHTSKY_ELEV_HI=80*Math.PI/180; // 効きの ramp（60°で0 → 80°で最大）
+function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに変える。開始前は出さない
+  var s=0;
+  if(skyLocked){
+    var k=(viewElev-NIGHTSKY_ELEV_LO)/(NIGHTSKY_ELEV_HI-NIGHTSKY_ELEV_LO);
+    k=Math.max(0,Math.min(1,k)); s=k*k*(3-2*k); // smoothstep
+  }
+  nightSkyMat.opacity=s;
+  nightSkyMesh.visible=s>0.01;
+}
 
 // ---------- 雪（球ポリゴン 1,500個・InstancedMesh・奥行きあり・落下＋横揺れ） ----------
 // v06（修正4）: 四角く見える Points を低セグメント球（6×5）の InstancedMesh へ差し替え。
@@ -1335,7 +1446,23 @@ document.getElementById('muteBtn').addEventListener('click',function(){
   this.textContent=bgm.muted?'🔇 BGM':'🔊 BGM';
 });
 document.getElementById('startBtn').addEventListener('click',function(){
+  // v33: 「ARをはじめる」では経験を開始せず、まずコース選択（A／B／C）を出す。
+  // 選ぶまでは experienceStarted も expStartTime も立てないため、開始判定
+  // （ウォッチャー／animate のフォールバック）は一切進まない。
   document.getElementById('startOverlay').style.display='none';
+  document.getElementById('choiceOverlay').style.display='flex';
+});
+// v33: コース選択 → 経験開始。選択タップもユーザー操作なので、BGM再生・
+// ジャイロ許可・カメラ許可フローは従来どおりこの起点で開始できる。
+function selectCourse(course){
+  selectedCourse=course;
+  document.getElementById('choiceOverlay').style.display='none';
+  beginExperience();
+}
+document.getElementById('choiceA').addEventListener('click',function(){ selectCourse('A'); });
+document.getElementById('choiceB').addEventListener('click',function(){ selectCourse('B'); });
+document.getElementById('choiceC').addEventListener('click',function(){ selectCourse('C'); });
+function beginExperience(){
   experienceStarted=true; expStartTime=performance.now();
   startBgm(); // ユーザー操作を起点にBGM再生開始（ループ）
   startXR8Run(); // カメラ許可フローはこのタップ起点で XR8.run が担う（H1）。エンジン未着なら到着後に開始
@@ -1348,8 +1475,23 @@ document.getElementById('startBtn').addEventListener('click',function(){
     document.getElementById('gyro').style.display='none';
   }
   // タイムラインの開始（start）は空ロック成立時に animate 側で設定する（M1/§5.4）
-});
-document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); recStartedForRun=false; recStopDone=false; discardVideo(); hidePhotoFrame(); stopPhotoSanta(); }); // もう一度見る（v08: 前回の動画を破棄し、新しい回の撮影に備える／v10: フレームと中央サンタも仕切り直す）
+}
+// ---------- v26: 開始ウォッチャー（開始の担保を animate の外へ出す） ----------
+// v25までの開始判定はすべて animate（requestAnimationFrame）の中で行っていたが、
+// 環境によってはループ自体が回らない・止まる場合に開始できなかった。
+// setInterval（250ms間隔）で animate の外から監視し、開始ボタン押下から1.5秒を
+// 超えたら skyLocked を立て、中央の案内も開始状態へ切り替える（animate が
+// 止まっていても見た目が切り替わるよう、phaseEl の操作もここで行う）。
+// animate 内の既存の開始経路（角度・1.5秒フォールバック）は残置し、二重に
+// 立っても害はない。skyLocked を false に戻す経路は作らない（開始後に止まらない）。
+setInterval(function(){
+  if(experienceStarted&&!skyLocked&&expStartTime&&(performance.now()-expStartTime>1500)){
+    skyLocked=true; start=performance.now();
+    phaseEl.textContent='';
+    phaseEl.classList.remove('promptCenter');
+  }
+},250);
+document.getElementById('replayBtn').addEventListener('click',function(){ start=performance.now(); recStartedForRun=false; recStopDone=false; discardVideo(); hidePhotoFrame(); stopPhotoSanta(); skyUpAccumSec=0; skyUpMaxElapsed=0; skyUpToggleCount=0; }); // もう一度見る（v08: 前回の動画を破棄し、新しい回の撮影に備える／v10: フレームと中央サンタも仕切り直す／v23: 上向き累計と切り分け用観測値のリセットは、この仕切り直し時のみ）
 // ---------- 動画撮影（v08・修正5／v11・修正1で保存経路を作り直し） ----------
 // v07の自動スクリーンショット（CanvasScreenshot）は廃止し、自動の動画撮影へ変更。
 // 空タイムラインが開始したら自動で撮影を始め、フォトフレーム出現（v11・修正6）
@@ -1561,6 +1703,7 @@ document.getElementById('videoDelete').addEventListener('click',function(){ disc
 // 出現した時点で録画を終了する（修正6・animate側で停止）。
 // v14: 出現アニメーションを「光の粒が中央へ集まる→七色の玉→白フラッシュ→
 // フレーム出現」へ変更し、下部へ顔2点（サンタ／トナカイ）とクレジットを追加、
+// v31: 玉を見せ場として延長し「爆発→ホワイトアウト→ホワイトインでフレーム出現」へ変更、
 // タイトルを 11.2vh へ下げた（プレビューv02承認済み）。
 // ============================================================
 var photoFrameEl=document.getElementById('photoFrame');
@@ -1828,6 +1971,18 @@ function drawFrameCredit(ctx,w,h,g,el,forPhoto){ // v14: クレジット「企�
   ctx.fillStyle=FR.milk; ctx.fillText(txt,ccx,cy);
   ctx.restore();
 }
+// v33: フォトフレームの分岐ディスパッチャ。選択値（selectedCourse）の frame で描画を切り替える。
+// 表示用（updatePhotoFrame）と撮影合成用（drawPhotoFrame）の双方がここを通るため、
+// コース別フレームは表示と写真で常に一致する。現時点では全コースとも既存フレーム（paintFrame）。
+// コース別のフレーム素材が届いたら、ここへ case を追加して差し替える。
+function paintFrameForCourse(ctx,w,h,nowMs,el,forPhoto){
+  switch(courseConfig().frame){
+  case 'yumekawa':
+  default:
+    paintFrame(ctx,w,h,nowMs,el,forPhoto);
+    break;
+  }
+}
 function paintFrame(ctx,w,h,nowMs,el,forPhoto){ // 表示用・撮影画像用で共通のフレーム描画（仕様3.6）
   var g=frameGeom(w,h), u=g.u, v=g.v, cx=w/2;
   var bandA=forPhoto?1:Math.min(1,el/1.2); // 帯まわりは出現時に薄くフェードインする
@@ -1935,12 +2090,15 @@ function frameBandTargets(w,h){ // 光の粒の目標点列（帯の中心線の
 }
 // ---------- フレーム出現アニメーション（v14） ----------
 // サンタ1周のタイミングで: (a)光の粒が画面中央へ集まる（〜1.15秒）→
-// (b)光の玉になり七色に輝く（〜2.15秒）→ (c)白のフラッシュで画面が
-// 一旦白飛びする（ピーク2.35秒）→ (d)フレームが現れる（〜2.95秒で完了）。
+// (b)大きな魔法のエネルギーボールが見せ場として七色に輝く（〜4.65秒。v30で大型化＋渦巻く躍動表現、
+// v31で約3.5秒に延長し、後半ほど脈動・渦・色相回転・リングが高まっていく）→
+// (c)頂点で爆発し、光の破片と大きな衝撃波が広がる（〜4.90秒）→
+// (d)ホワイトアウト（〜5.20秒まで真っ白を保つ）→
+// (e)ホワイトインで白からフレームが現れる（〜6.10秒で完了）。
 // 写真ボタンはアニメーション完了後（frameAnimDone）に出す。演出中も
 // AR本体（雪・周回）は止めない（この関数はフレーム用キャンバスだけを描く）。
-var FRAME_ANIM={gather:1.15, ball:2.15, peak:2.35, end:2.95};
-var frameAnimDone=false, frameGather=[];
+var FRAME_ANIM={gather:1.15, ball:4.65, burst:4.90, peak:5.20, end:6.10};
+var frameAnimDone=false, frameGather=[], frameBurst=[];
 function showPhotoFrame(){
   if(frameShown)return;
   frameShown=true; frameActive=true; frameStartMs=performance.now();
@@ -1954,30 +2112,49 @@ function showPhotoFrame(){
   for(var gi=0;gi<110;gi++){
     frameGather.push({sx:Math.random()*w,sy:Math.random()*h,ang:Math.random()*6.28,ph:Math.random()*6.28,sz:(1.4+Math.random()*2.0)*(w/400),col:(gi%10<6)?'#ffffff':((gi%10<9)?'#FF9FBF':'#FFE3A3')});
   }
+  frameBurst=[]; // v31: 爆発で外へ飛び散る光の破片・火花
+  for(var bi=0;bi<130;bi++){
+    frameBurst.push({ang:Math.random()*6.283,spd:0.30+Math.random()*1.05,sz:(1.2+Math.random()*2.6)*(w/400),hue:Math.random()*360,trail:(bi%3===0),col:(bi%10<6)?'#ffffff':((bi%10<9)?'#FF9FBF':'#FFE3A3')});
+  }
   if(frameTitleEl)frameTitleEl.classList.remove('on'); // タイトル・副題はフレーム出現後にフェードインさせる
   if(frameSubEl)frameSubEl.classList.remove('on');
   photoFrameEl.style.display='block';
 }
 function hidePhotoFrame(){
-  frameShown=false; frameActive=false; frameParts=[]; frameGather=[]; frameAnimDone=false;
+  frameShown=false; frameActive=false; frameParts=[]; frameGather=[]; frameBurst=[]; frameAnimDone=false;
   photoFrameEl.style.display='none';
   if(frameTitleEl)frameTitleEl.classList.remove('on');
   if(frameSubEl)frameSubEl.classList.remove('on');
 }
-function drawGatherOrBall(ctx,w,h,now,el){ // 出現アニメーション (a)集光 と (b)七色の玉
+function drawGatherOrBall(ctx,w,h,now,el){ // 出現アニメーション (a)集光 と (b)魔法のエネルギーボール（v30: 大型化＋渦巻く躍動表現）
   var u=w/100, cxB=w/2, cyB=h*0.45; // 集まる先は画面中央（フレームの中心付近）
   var inBall=el>=FRAME_ANIM.gather;
   var elB=inBall?Math.min(1,(el-FRAME_ANIM.gather)/(FRAME_ANIM.ball-FRAME_ANIM.gather)):0;
-  var rB=u*(1.6+2.4*elB)*(1+0.05*Math.sin(now*0.01)); // 玉の半径（集光中は使わない）
+  // v30: 玉を大幅に大きくする（最終直径は画面幅の約半分）。勢いよく膨らむ easeOutCubic と脈動で躍動させる
+  var eB=1-Math.pow(1-elB,3);
+  var inten=Math.pow(elB,1.6); // v31: 見せ場の高まり（0→1、後半ほど急に強まる）。脈動・渦・色相・リングを一斉に加速させる
+  var pulse=1+(0.055+0.055*inten)*Math.sin(now*(0.0072+0.0045*inten))+(0.032+0.030*inten)*Math.sin(now*0.0123+1.7);
+  var rB=u*(2.5+21.5*eB)*pulse*(1+0.10*inten); // 玉の半径（集光中は使わない）。高まるにつれて少し膨らむ
+  if(inBall&&elB>0.85)rB*=1+0.030*Math.sin(now*0.09)*((elB-0.85)/0.15); // v31: 頂点直前（最後の約0.5秒）は小刻みに震える
   var p=inBall?1:mClamp(el/FRAME_ANIM.gather), e2=p*p*(3-2*p);
   for(var i=0;i<frameGather.length;i++){
     var P=frameGather[i], x, y;
-    if(inBall){ // 玉の周りを粒が回りながらきらめく
-      var rr=rB*(1.25+0.22*Math.sin(P.ph+now*0.004)), aa=P.ang+now*0.0016*(i%2?1:-1);
+    if(inBall){ // 玉の周りを粒が回る（速度・半径にばらつきを持たせ、一部の粒は火花として軌跡を引く）
+      var dirB=(i%2?1:-1);
+      var rr=rB*(1.10+0.16*Math.sin(P.ph+now*0.0032))+u*(i%5)*0.4, aa=P.ang+now*0.0026*dirB*(1+(i%3)*0.4)+dirB*inten*2.2; // v31: 高まりで周回が加速
       x=cxB+Math.cos(aa)*rr; y=cyB+Math.sin(aa)*rr*0.92;
-    }else{ // 画面上のランダムな位置から、渦を巻きながら中央へ
-      var lx=P.sx+(cxB-P.sx)*e2, ly=P.sy+(cyB-P.sy)*e2, sw=(1-e2)*u*5;
-      x=lx+Math.cos(P.ang+now*0.002)*sw; y=ly+Math.sin(P.ang+now*0.002)*sw;
+      if(i%4===0){ // 火花の軌跡（少し前の位置との線で速度感を出す）
+        var aaP=aa-(0.10+0.12*inten)*dirB;
+        ctx.save(); ctx.globalAlpha=0.55; ctx.strokeStyle=P.col; ctx.lineWidth=Math.max(1,P.sz*0.7); ctx.lineCap='round';
+        ctx.shadowColor='rgba(255,190,215,.95)'; ctx.shadowBlur=8;
+        ctx.beginPath(); ctx.moveTo(cxB+Math.cos(aaP)*rr,cyB+Math.sin(aaP)*rr*0.92); ctx.lineTo(x,y); ctx.stroke(); ctx.restore();
+      }
+    }else{ // 画面上のランダムな位置から、渦を巻きながら中央へ（進むほどねじれを強めて勢いを出す）
+      var lx=P.sx+(cxB-P.sx)*e2, ly=P.sy+(cyB-P.sy)*e2;
+      var dxG=lx-cxB, dyG=ly-cyB, twG=(1-e2)*2.4, caG=Math.cos(twG), saG=Math.sin(twG);
+      var sw=(1-e2)*u*5;
+      x=cxB+dxG*caG-dyG*saG+Math.cos(P.ang+now*0.004)*sw;
+      y=cyB+dxG*saG+dyG*caG+Math.sin(P.ang+now*0.004)*sw;
     }
     ctx.save();
     ctx.globalAlpha=inBall?(0.5+0.4*Math.sin(now*0.006+P.ph)):Math.max(0.2,p);
@@ -1985,42 +2162,143 @@ function drawGatherOrBall(ctx,w,h,now,el){ // 出現アニメーション (a)集
     ctx.shadowColor='rgba(255,190,215,.95)'; ctx.shadowBlur=10;
     ctx.beginPath(); ctx.arc(x,y,P.sz,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
-  if(inBall){ // 七色に輝く光の玉（色相が回り続ける）
-    var hue=(now*0.20)%360;
+  if(inBall){ // v30: 魔法のエネルギーボール（明るい核＋内側で渦巻くエネルギーの流れ＋外側のオーラの重ね構造）
+    var hue=(now*0.26+inten*inten*200)%360; // 七色の色相が回り続ける（v31: 高まるにつれて回転がさらに加速する）
     ctx.save();
-    for(var gi2=3;gi2>=1;gi2--){
-      var gr=ctx.createRadialGradient(cxB,cyB,0,cxB,cyB,rB*(1+gi2*0.85));
-      gr.addColorStop(0,'hsla('+((hue+gi2*45)%360)+',100%,72%,'+(0.16+0.04*gi2)+')');
-      gr.addColorStop(1,'hsla('+((hue+gi2*45)%360)+',100%,72%,0)');
-      ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(cxB,cyB,rB*(1+gi2*0.85),0,Math.PI*2); ctx.fill();
+    ctx.globalCompositeOperation='lighter'; // 加算合成で発光感を強める
+    // 外側のオーラ（脈動に連動する大きなグロー）
+    for(var gi2=2;gi2>=1;gi2--){
+      var gr=ctx.createRadialGradient(cxB,cyB,0,cxB,cyB,rB*(1+gi2*0.42));
+      gr.addColorStop(0,'hsla('+((hue+gi2*50)%360)+',100%,72%,'+(0.13+0.03*gi2)+')');
+      gr.addColorStop(1,'hsla('+((hue+gi2*50)%360)+',100%,72%,0)');
+      ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(cxB,cyB,rB*(1+gi2*0.42),0,Math.PI*2); ctx.fill();
     }
+    // 球体本体
     var core=ctx.createRadialGradient(cxB,cyB,0,cxB,cyB,rB);
-    core.addColorStop(0,'rgba(255,255,255,0.98)');
-    core.addColorStop(0.45,'hsla('+hue+',100%,78%,0.95)');
-    core.addColorStop(0.8,'hsla('+((hue+70)%360)+',100%,62%,0.85)');
+    core.addColorStop(0,'rgba(255,255,255,0.95)');
+    core.addColorStop(0.4,'hsla('+hue+',100%,76%,0.88)');
+    core.addColorStop(0.75,'hsla('+((hue+70)%360)+',100%,62%,0.78)');
     core.addColorStop(1,'hsla('+((hue+140)%360)+',100%,60%,0)');
     ctx.fillStyle=core; ctx.beginPath(); ctx.arc(cxB,cyB,rB,0,Math.PI*2); ctx.fill();
+    // 球の内側だけに描く（円でクリップ）: 渦巻くエネルギーの流れ＋公転する光の塊
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cxB,cyB,rB,0,Math.PI*2); ctx.clip();
+    for(var arm=0;arm<3;arm++){ // 螺旋アーム（互い違いの向きに回転し続ける）
+      ctx.save(); ctx.translate(cxB,cyB); ctx.rotate(now*(0.0016+0.0018*inten)*(arm%2?-1:1)+arm*2.094); // v31: 高まりで渦の回転も加速
+      ctx.strokeStyle='hsla('+((hue+arm*45)%360)+',100%,84%,0.55)';
+      ctx.lineWidth=rB*0.11; ctx.lineCap='round';
+      ctx.shadowColor='rgba(255,255,255,.9)'; ctx.shadowBlur=16;
+      ctx.beginPath();
+      for(var s2=0;s2<=20;s2++){ var aS=s2*0.32, rS=rB*0.10+(rB*0.78)*(s2/20);
+        var pxS=Math.cos(aS)*rS, pyS=Math.sin(aS)*rS*0.94;
+        if(s2===0)ctx.moveTo(pxS,pyS); else ctx.lineTo(pxS,pyS); }
+      ctx.stroke(); ctx.restore();
+    }
+    for(var kb=0;kb<6;kb++){ // 内側を公転するエネルギーの塊
+      var aB=now*(0.004+0.003*inten)*(kb%2?-1:1)+kb*1.047, rO=rB*(0.34+0.22*Math.sin(now*0.002+kb*1.7)); // v31: 高まりで公転も加速
+      var bx=cxB+Math.cos(aB)*rO, by=cyB+Math.sin(aB)*rO*0.92, br=rB*(0.13+0.04*Math.sin(now*0.005+kb*2.1));
+      var bg=ctx.createRadialGradient(bx,by,0,bx,by,br);
+      bg.addColorStop(0,'rgba(255,255,255,0.95)');
+      bg.addColorStop(0.5,'hsla('+((hue+kb*40)%360)+',100%,80%,0.75)');
+      bg.addColorStop(1,'hsla('+((hue+kb*40)%360)+',100%,80%,0)');
+      ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(bx,by,br,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore(); // クリップ解除
+    // 明るい核（脈動して明滅する）
+    var coreR=rB*0.36*(1+(0.10+0.08*inten)*Math.sin(now*(0.011+0.011*inten))); // v31: 高まりで核の明滅も速く大きく
+    var core2=ctx.createRadialGradient(cxB,cyB,0,cxB,cyB,coreR);
+    core2.addColorStop(0,'rgba(255,255,255,1)');
+    core2.addColorStop(0.55,'rgba(255,255,255,0.75)');
+    core2.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=core2; ctx.beginPath(); ctx.arc(cxB,cyB,coreR,0,Math.PI*2); ctx.fill();
+    // 縁を巡るハイライト（回転する光の弧で球の輪郭を際立たせる）
+    ctx.strokeStyle='hsla('+((hue+180)%360)+',100%,88%,0.65)';
+    ctx.lineWidth=Math.max(1.5,u*0.45);
+    ctx.shadowColor='rgba(255,255,255,.95)'; ctx.shadowBlur=14;
+    var rimA=now*(0.0021+0.0016*inten); // v31: 高まりで縁のハイライトの巡りも加速
+    ctx.beginPath(); ctx.arc(cxB,cyB,rB*0.985,rimA,rimA+3.9); ctx.stroke();
+    // 衝撃波リング（玉の期間に周期的に広がって消え、エネルギーの放出感を出す）
+    if(el<FRAME_ANIM.ball){ // v31: 高まるにつれてリングの周期が短く（速く）なり、広がりと濃さも増す
+      var ringPeriod=0.7-0.38*inten;
+      var ringT=((el-FRAME_ANIM.gather)%ringPeriod)/ringPeriod;
+      ctx.globalAlpha=(1-ringT)*(0.5+0.3*inten);
+      ctx.strokeStyle='hsla('+((hue+90)%360)+',100%,85%,1)';
+      ctx.lineWidth=Math.max(1,u*0.6*(1-ringT));
+      ctx.shadowColor='rgba(255,255,255,.9)'; ctx.shadowBlur=12;
+      ctx.beginPath(); ctx.arc(cxB,cyB,rB*(1.05+ringT*(0.85+0.55*inten)),0,Math.PI*2); ctx.stroke();
+      ctx.globalAlpha=1;
+    }
     ctx.restore();
   }
+}
+function drawBurst(ctx,w,h,now,el){ // v31: 出現アニメーション (c)爆発（玉が一気に弾け、破片・火花と大きな衝撃波が広がり、白へつながる）
+  var u=w/100, cxB=w/2, cyB=h*0.45; // 玉と同じ中心
+  var tB=mClamp((el-FRAME_ANIM.ball)/(FRAME_ANIM.burst-FRAME_ANIM.ball));
+  var eO=1-Math.pow(1-tB,3); // easeOutCubic: 最初に速く、勢いよく広がる
+  var hueB=(now*0.26)%360;
+  ctx.save();
+  ctx.globalCompositeOperation='lighter'; // 加算合成で閃光らしく発光させる
+  // 膨らんで弾ける閃光の核
+  var fr=u*24*(1+2.8*eO);
+  var fg=ctx.createRadialGradient(cxB,cyB,0,cxB,cyB,fr);
+  fg.addColorStop(0,'rgba(255,255,255,'+(0.98-0.45*tB)+')');
+  fg.addColorStop(0.35,'hsla('+hueB+',100%,80%,'+(0.85*(1-tB))+')');
+  fg.addColorStop(1,'hsla('+((hueB+120)%360)+',100%,65%,0)');
+  ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(cxB,cyB,fr,0,Math.PI*2); ctx.fill();
+  // 巨大な衝撃波（2重の輪が画面の外まで広がる）
+  for(var rw=0;rw<2;rw++){
+    var rt=mClamp(tB*1.2-rw*0.14); if(rt<=0)continue;
+    var re=1-Math.pow(1-rt,3);
+    ctx.save();
+    ctx.globalAlpha=(1-rt)*0.8;
+    ctx.strokeStyle=rw?'rgba(255,205,228,1)':'rgba(255,255,255,1)';
+    ctx.lineWidth=Math.max(1,u*(1.8*(1-rt)+0.25));
+    ctx.shadowColor='rgba(255,255,255,.95)'; ctx.shadowBlur=18;
+    ctx.beginPath(); ctx.arc(cxB,cyB,u*8+Math.max(w,h)*0.78*re,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+  // 光の破片と火花（外へ飛び散る。火花は軌跡の線で勢いを出す）
+  var maxD=Math.max(w,h)*0.62;
+  var tP=Math.max(0,tB-0.07), eP=1-Math.pow(1-tP,3); // 軌跡用に少し前の広がり
+  for(var i=0;i<frameBurst.length;i++){
+    var B=frameBurst[i];
+    var d=maxD*B.spd*eO, x=cxB+Math.cos(B.ang)*d, y=cyB+Math.sin(B.ang)*d*0.94;
+    ctx.save(); ctx.globalAlpha=Math.max(0,1-tB*1.1);
+    ctx.fillStyle=B.col; ctx.strokeStyle=B.col;
+    ctx.shadowColor='hsla('+B.hue+',100%,80%,.95)'; ctx.shadowBlur=10;
+    if(B.trail){
+      var dP=maxD*B.spd*eP;
+      ctx.lineWidth=Math.max(1,B.sz*0.7); ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(cxB+Math.cos(B.ang)*dP,cyB+Math.sin(B.ang)*dP*0.94); ctx.lineTo(x,y); ctx.stroke();
+    }else{
+      ctx.beginPath(); ctx.arc(x,y,B.sz*(1-tB*0.4),0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+  // 白への染め上げ（爆発の終わりで画面全体が白に近づき、ホワイトアウトへつながる）
+  ctx.save(); ctx.globalAlpha=Math.pow(tB,1.5); ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.restore();
 }
 function updatePhotoFrame(now){
   if(!frameActive)return;
   var w=frameCanvasEl.width, h=frameCanvasEl.height, ctx=frameCtx;
   var el=(now-frameStartMs)/1000;
   ctx.clearRect(0,0,w,h);
-  if(el<FRAME_ANIM.ball){ // (a)集光 → (b)七色の玉
+  if(el<FRAME_ANIM.ball){ // (a)集光 → (b)魔法のエネルギーボール（見せ場）
     drawGatherOrBall(ctx,w,h,now,el);
     return;
   }
-  if(el<FRAME_ANIM.peak){ // (c)白フラッシュへ向けて玉のまま白く染め上げる
-    drawGatherOrBall(ctx,w,h,now,el);
-    ctx.save(); ctx.globalAlpha=(el-FRAME_ANIM.ball)/(FRAME_ANIM.peak-FRAME_ANIM.ball);
-    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.restore();
+  if(el<FRAME_ANIM.burst){ // (c)爆発: 玉が弾け、破片と衝撃波が広がる
+    drawBurst(ctx,w,h,now,el);
     return;
   }
-  // (d)フレーム出現: フラッシュのピークからフレーム側の時間軸（el2）を始める
+  if(el<FRAME_ANIM.peak){ // (d)ホワイトアウト: 画面全体が真っ白なまま少し保つ（短く）
+    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h);
+    return;
+  }
+  // (e)ホワイトイン: 白が引いていく中でフレームが現れる。フレーム側の時間軸（el2）はここから始める
   var el2=el-FRAME_ANIM.peak;
-  paintFrame(ctx,w,h,now,el2,false);
+  paintFrameForCourse(ctx,w,h,now,el2,false); // v33: 選択コースのフレームを描く
   // 帯の粒は到着済みの位置で静かにきらめく（出現後は帯へ集まる旧演出は使わない）
   for(var i=0;i<frameParts.length;i++){
     var P2=frameParts[i];
@@ -2029,7 +2307,7 @@ function updatePhotoFrame(now){
     ctx.shadowColor='rgba(255,190,215,.95)'; ctx.shadowBlur=10;
     ctx.beginPath(); ctx.arc(P2.tx,P2.ty,P2.sz,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
-  if(el<FRAME_ANIM.end){ // フラッシュの残光が引いていく中でフレームが見えてくる
+  if(el<FRAME_ANIM.end){ // ホワイトイン: 白のヴェールが薄くなるにつれてフレームが見えてくる
     ctx.save(); ctx.globalAlpha=1-(el-FRAME_ANIM.peak)/(FRAME_ANIM.end-FRAME_ANIM.peak);
     ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.restore();
   }
@@ -2038,9 +2316,9 @@ function updatePhotoFrame(now){
   if(el2>1.2&&frameSubEl&&!frameSubEl.classList.contains('on'))frameSubEl.classList.add('on');
   if(el>=FRAME_ANIM.end&&!frameAnimDone)frameAnimDone=true; // 写真ボタンはこの後に出現（animate側）
 }
-// 写真合成用: DOMフレームと同じ見た目を、撮影画像の上に2Dで描き直す（paintFrame を共用）
+// 写真合成用: DOMフレームと同じ見た目を、撮影画像の上に2Dで描き直す（v33: コース分岐 paintFrameForCourse を共用）
 function drawPhotoFrame(ctx,w,h){
-  paintFrame(ctx,w,h,0,10,true);
+  paintFrameForCourse(ctx,w,h,0,10,true);
 }
 
 // ============================================================
@@ -2249,7 +2527,7 @@ function startPhotoSanta(){
   santaOverlayEl.classList.remove('on'); void santaOverlayEl.offsetWidth; santaOverlayEl.classList.add('on'); // ふわりと現れるアニメーション（再表示時も再生する）
   giftHintEl.style.display='block';
   photoBtnEl.style.display='none'; // v15（追加指示）: イラスト表示中は写真ボタンを消す（復帰は animate 側の表示条件が担う）
-  showPhotoNotice('サンタが来ました。プレゼントBOXをタップすると長崎新聞HPへ',4000); // 出現を案内でも知らせる
+  showPhotoNotice('サンタが来ました。プレゼントを受け取ってね',4000); // 出現を案内でも知らせる（v30: 文言変更。BOXタップでHPへ遷移する挙動は従来どおり）
 }
 function stopPhotoSanta(){
   if(!photoSantaActive)return;
@@ -2262,31 +2540,173 @@ function updatePhotoSanta(now,time){
   // 毎フレームの3D更新は不要。出現・消去は startPhotoSanta／stopPhotoSanta が担う。
 }
 
+// ---------- v27: 駆動経路の移設（AR中に rAF が止まる問題への対策） ----------
+// 実機の画面録画で確定: 「ARをはじめる」後、ページ側の requestAnimationFrame と
+// setInterval が止まり、animate のフレームカウンタが開始から約1.5秒・147フレーム
+// で固定された。一方で XR8 エンジン側のカメラパイプライン（空プローブモジュール
+// の onUpdate）は AR 中も毎フレーム呼ばれ続け、カメラ映像とシーン描画は生きて
+// いた。これが全版通しての「始まらない」の正体である。
+// 対策: 本体を animateBody() へ分離し、rAF（従来どおり）と空プローブの
+// onUpdate（driveAnimateFromPipeline）の両方から呼べる形にする。
+// 二重駆動の防止: animateBody は冒頭で animateBodyLastRun を駆動元を問わず
+// 更新し、パイプライン側は前回実行から 10ms 以上空いている時だけ本体を実行
+// する。rAF が同フレームで先に本体を実行していれば（10ms未満）パイプライン
+// 側の呼び出しは捨てられるため、同一フレームで本体が二重に実行されることは
+// ない。requestAnimationFrame の自己再登録は rAF 側のラッパー animate()
+// だけに残す。
+// 開始ロックは本体内の v25 経路（押下から1.5秒で skyLocked=true）がパイプ
+// ライン駆動でもそのまま立ち、中央案内の消去も本体末尾の phaseEl 更新で
+// 行われる。v26 の setInterval ウォッチャーは保険として残置する。
+// プレビュー（非XR）はパイプライン自体が動かないため従来どおり rAF のみで
+// 駆動され、動作は変わらない。
 function animate(){
-requestAnimationFrame(animate);
+requestAnimationFrame(animate); // 自己再登録は rAF 側だけに残す（v28: 本体が例外で中断しても、先に再登録してあるためループは継続する）
+animateBody();
+}
+function driveAnimateFromPipeline(){
+  if(performance.now()-animateBodyLastRun<10)return; // 前回実行から10ms未満は二重駆動として捨てる
+  pipelineDriveCount++;
+  animateBody(); // v28: パイプライン経由の実行も animateBody ラッパーの try/catch の内側を通る
+}
+function animateBody(){ // v28: 本体（animateBodyInner）の実行を try/catch で包むラッパー。rAF 経由・パイプライン経由のどちらもここを通る
+  try{ animateBodyInner(); }
+  catch(e){ // v28: 例外が出たフレームはここで中断するが、例外を lastJsError に記録して呼び出し元へは伝播させない（ループは継続する）
+    var _ln=''; try{ var _sm=/:(\d+):\d+/.exec(String((e&&e.stack)||'')); _ln=_sm?(_sm[1]||''):''; }catch(_x){}
+    lastJsError='animateBody: '+String((e&&e.message)||e)+(_ln?(' @'+_ln+'行'):'');
+    if(DEBUG_UI){ try{ var _errStEl=document.getElementById('status'); if(_errStEl)_errStEl.textContent='状態：エラー発生／エラー：'+lastJsError; }catch(_x2){} } // v28: 例外が本体前半（表示部より前）で毎フレーム起きる場合でも、エラーだけは画面に出す
+  }
+}
+function animateBodyInner(){
+animateBodyLastRun=performance.now();
+animateFrameCount++; // v26: ?debug=1 の切り分け用（ループが回っているかの観測）
 var now=performance.now(), dt=Math.min(0.05,(now-(animate._p||now))/1000); animate._p=now;
+// v21: ロック判定専用だった dtLock は廃止した（開始判定を時刻ベースへ作り替え、dt の加算そのものを使わないため）
 var time=now/1000;
 // 空ロック（M1/§5.4 改）: タイムラインの0秒は空ロック成立時。
-// v08（修正1）: ゲート（空の割合）は開始判定にだけ使う。一度開始したら、
-// 前に遮蔽物（新聞・手・建物など）があっても空の割合では一切止めない
-// （v07の一時停止・自動再開の仕組みは廃止）。ロック仰角は60°、
-// 題字が検出されている場合も開始を許可する（修正6）。
+// v08（修正1）: 一度開始したら、前に遮蔽物（新聞・手・建物など）があっても
+// 空の割合では一切止めない（v07の一時停止・自動再開の仕組みは廃止）。
+// v18（修正3）: 屋内でも稼働させるため、空セグメンテーションの割合を開始条件
+// から外した。開始のきっかけは「カメラが上向き（仰角60°以上）を0.8秒保つ」
+// ことだけとし、修正2の案内文が消える条件と一致させる。割合が取れない環境
+// （プレビュー等）向けの6秒フォールバックと、題字検出時の開始（修正6）は、
+// 体験が始まらないまま止まる事故の保険として残す。
 var segFresh=xrRunning&&skySegSeen&&(now-skySegLastTime<3000)&&skyRatio>=0;
 var segActive=segFresh; // 状態表示の従来参照との互換
-var skyGateOk=!segFresh||skyRatio>=SKY_RATIO_ON;
+viewElev=0; // v18（修正4）: 夜空ドームの効きを決める現在の視線仰角（rad）。毎フレームここで求める／v29: 宣言はグローバル側（updateNightSky からも参照されるため、ローカル var のままだと開始直後に ReferenceError で処理が止まっていた）
+// v19（緊急修正）: 開始判定の仰角に XRワールド座標系の vfwd.y を使うのをやめる。
+// v11で実測・確定済みのとおり、XRワールドの +Y は現実の重力の上と一致しない
+// （開始時点の端末姿勢で基準化されうる）。そのため実機で天井（実仰角約90°）へ
+// 向けても vfwd.y が sin60°≒0.866 に届かず、v18では開始条件を永遠に満たせ
+// なかった（プレビューは viewElev=pitch のため正常に開始し、実機だけ失敗した）。
+// 開始判定は次の2信号へ冗長化し、どちらかで上向きが続けば開始する:
+//  (A) 重力基準の仰角: XRカメラの視線ベクトルと gravUp（deviceorientation
+//      由来で毎フレーム推定・v11で実機確認済み）の内積から求める。
+//  (B) 端末傾きだけの仰角: deviceorientation の beta/gamma から直接求める
+//      asin(−cosβ·cosγ)。updateGravityUp と同じ検証済みの導出で、XRの
+//      ワールド座標系・カメラ姿勢に一切依存しない。
+var elevGrav=null, elevDO=null; // v19: 開始判定用の仰角（rad）。取得できない信号は null
+if(xrRunning&&xrSceneObj){
+  var vfwd=new THREE.Vector3(0,0,-1).applyQuaternion(xrSceneObj.camera.quaternion);
+  viewElev=Math.asin(Math.max(-1,Math.min(1,vfwd.y))); // 夜空ドーム用は従来どおり
+  elevGrav=Math.asin(Math.max(-1,Math.min(1,vfwd.x*gravUp.x+vfwd.y*gravUp.y+vfwd.z*gravUp.z)));
+}
+else viewElev=pitch;
+if(_doBeta!==null&&(now-_doTime<2500)){ // 傾き情報が新しい時だけ信号Bを有効にする
+  var _bRad=_doBeta*Math.PI/180, _gRad=_doGamma*Math.PI/180;
+  elevDO=Math.asin(Math.max(-1,Math.min(1,-Math.cos(_bRad)*Math.cos(_gRad))));
+}
+if(xrRunning&&xrStarted&&!animate._xrLiveSince)animate._xrLiveSince=now; // v19: XRが実際に動き始めた時刻（フォールバックの起点）
+var pointingUp=false;
 if(experienceStarted&&!skyLocked){
-  var elev;
-  if(xrRunning&&xrSceneObj){ var fwd=new THREE.Vector3(0,0,-1).applyQuaternion(xrSceneObj.camera.quaternion); elev=Math.asin(Math.max(-1,Math.min(1,fwd.y))); }
-  else elev=pitch;
-  var pointingUp=elev>=SKY_LOCK_ELEV;
-  if(pointingUp)skyLockAttempt+=dt; else skyLockAttempt=0;
-  var forced=false;
-  if(!segFresh&&(now-expStartTime>6000))forced=true; // 割合が取れない環境は6秒で強制開始（従来どおり体験を止めない）
-  if(segFresh&&skyLockAttempt>=10)forced=true; // ゲートが10秒阻み続けたらプローブ異常とみなして開始する
-  if(!MASTHEAD_SUSPENDED&&mastheadTracked)forced=true; // v07（修正6）: 題字が検出されていれば、空の演出も開始する／v10: 題字中止中は検出が体験に一切影響しないよう、この連動も止める
-  if(forced){ skyLocked=true; start=now; }
-  else if(pointingUp&&skyGateOk){ skyLockTimer+=dt; if(skyLockTimer>=0.8){ skyLocked=true; start=now; } }
-  else skyLockTimer=0;
+  // v21（緊急修正）: v20でも実機ではタイマーが 0.79 秒で停滞し 0.8 に届かなかった
+  // （?debug=1 の確定データ: 仰角 重力基準72°・端末73°、上向き状態「入」のまま
+  // タイマーだけが止まる）。ヒステリシスで「入」が保たれている以上、加算が
+  // 進まないのは累積加算の側の問題であり、dt の出どころ（animate._pl の前回
+  // 時刻まわり）や、加算と減衰が同一フレームで競合する経路など、算術の内側に
+  // 実時間とずれる余地が残る。そこで方式自体を時刻ベースへ作り替える:
+  //  (1) ヒステリシス: 入=45°（SKY_LOCK_ELEV）／出=35°（SKY_LOCK_ELEV_EXIT）※v24で60°／50°から変更。
+  //      一度「上向き」に入ったら 50°を下回るまで上向き扱いを続ける（v20のまま）。
+  //  (2) 「入」になったフレームで skyUpSince に単調時刻 now を記録する。now は
+  //      この関数の冒頭で performance.now() から直接取得した値で、開始判定
+  //      まわりで使う時刻はすべてこの now に統一する。「切」になったら
+  //      skyUpSince=0 に無効化する。
+  //  (3) ロック条件は「now − skyUpSince ≧ SKY_LOCK_HOLD*1000（ms）」のみ。
+  //      加算・減衰の算術は廃止する。
+  var _upEnter=false, _upHold=false;
+  if(xrRunning){
+    _upEnter=(elevGrav!==null&&elevGrav>=SKY_LOCK_ELEV)||(elevDO!==null&&elevDO>=SKY_LOCK_ELEV);
+    _upHold=(elevGrav!==null&&elevGrav>=SKY_LOCK_ELEV_EXIT)||(elevDO!==null&&elevDO>=SKY_LOCK_ELEV_EXIT);
+  } else {
+    _upEnter=viewElev>=SKY_LOCK_ELEV||(elevDO!==null&&elevDO>=SKY_LOCK_ELEV);
+    _upHold=viewElev>=SKY_LOCK_ELEV_EXIT||(elevDO!==null&&elevDO>=SKY_LOCK_ELEV_EXIT);
+  }
+  var _prevUpState=skyUpState;
+  if(_upEnter)skyUpState=true; else if(!_upHold)skyUpState=false;
+  if(skyUpState!==_prevUpState)skyUpToggleCount++; // v23: 切り分け用に上向き状態の切替回数を数える
+  pointingUp=skyUpState;
+  // v23（緊急修正）: v22でも実機では「入」が続くのに「上向き継続」「累計上向き」
+  // とも0.80秒未満のまま増えなかった（5秒見続けても到達しないことを確認）。
+  // 静的解析と再現計算では説明がつかず、実機側の信号の落ち方など観測できない
+  // 要因が残るため、原因追及より「落ち方によらず開始できる構造」へ変える。
+  // 開始経路は次の3つとし、どれか1つでも届けば skyLocked=true になる:
+  //  第1経路: 連続した上向き継続（now−skyUpSince≧800ms、v21〜v22のまま）
+  //  第2経路: 上向きだった時間の累計 skyUpAccumSec≧0.8秒（v23: 減衰を廃止し
+  //           連続でなくてよい。リセットは体験の仕切り直し時のみ）
+  //  第3経路: どちらかの信号が75°以上になったフレームで即ロック（本節で実装）
+  //  加えて最終保険のフォールバックを12秒から6秒へ短縮する（後段）。
+  var _upInstant=false;
+  if(xrRunning){
+    _upInstant=(elevGrav!==null&&elevGrav>=SKY_LOCK_INSTANT_ELEV)||(elevDO!==null&&elevDO>=SKY_LOCK_INSTANT_ELEV);
+  } else {
+    _upInstant=viewElev>=SKY_LOCK_INSTANT_ELEV||(elevDO!==null&&elevDO>=SKY_LOCK_INSTANT_ELEV);
+  }
+  if(_upInstant){ skyLocked=true; start=now; } // v23・第3経路: 75°以上で即ロック
+  // v22（緊急修正）: v21の時刻ベース化でも実機では「上向き継続」が約0.79秒で
+  // 張り付き、ロックしなかった。単位は v21 の時点で既に全て ms に統一されて
+  // いる（now=performance.now()=ms、閾値 SKY_LOCK_HOLD*1000=800ms、表示は
+  // /1000 で秒換算。フォールバックの 12000／6000 も ms で expStartTime=
+  // performance.now() と同単位）ことを行レベルで再確認した。そのうえで
+  // 残る唯一の経路は「pointingUp が1フレームでも false になると
+  // skyUpSince=0 で時計が巻き戻る」こと: 両信号が同じフレームで同時に
+  // 閾値を割る／null になる瞬間的な脱落が繰り返されると、経過は 0.8 秒の
+  // 手前で何度もリセットされる（デバッグ表示のスナップショットでは脱落の
+  // 瞬間は捉えられない）。v22 では判定を二重化する:
+  //  (a) 脱落への猶予: 「切」が 1500ms 続くまでは skyUpSince を無効化
+  //      しない（第1経路: now−skyUpSince ≧ 800ms でロック）。
+  //  (b) 独立した第2経路: 上向きだった実時間の累計 skyUpAccumSec（秒）
+  //      が SKY_LOCK_HOLD（0.8秒）に達してもロックする。累計は「切」の
+  //      間も 0.25 倍速でしか減らないため、脱落をまたいで貯まり続ける。
+  //      ※v23: この減衰は廃止した。累計は減らさず、脱落をまたいで必ず
+  //      0.8秒に到達する（リセットは体験の仕切り直し時のみ）。
+  // 単位の約束: このブロックの時刻はすべて ms（performance.now 系）。
+  // 秒なのは skyUpAccumSec と SKY_LOCK_HOLD のみで、比較は ms 同士・
+  // 秒同士にそろえてある。
+  var _frameDtSec=Math.min(0.1,(now-(animate._upPrev||now))/1000); animate._upPrev=now; // このブロック専用の実フレーム時間（秒）。タブ復帰等の跳ねは 0.1 秒で頭打ち
+  if(pointingUp){
+    skyDownSince=0;
+    if(!skyUpSince)skyUpSince=now; // 「入」になった時刻（ms）を記録する
+    skyUpAccumSec+=_frameDtSec; // 第2経路: 上向き実時間の累計（秒）
+    if(now-skyUpSince>=SKY_LOCK_HOLD*1000||skyUpAccumSec>=SKY_LOCK_HOLD){ skyLocked=true; start=now; } // v22: どちらか一方の経路が届けばロック
+  }
+  else {
+    if(!skyDownSince)skyDownSince=now;
+    if(now-skyDownSince>=1500)skyUpSince=0; // 「切」が1.5秒続いて初めて第1経路の時計を無効化する
+    // v23: 第2経路の累計 skyUpAccumSec はここで減衰させない（v22の0.25倍速減衰を廃止）。累計が減るのは仕切り直し時のリセットのみ
+  }
+  var _curUpElapsed=skyUpSince?(now-skyUpSince)/1000:0; // v23: 上向き継続の現在値（秒）。第1経路の判定値そのもの
+  if(_curUpElapsed>skyUpMaxElapsed)skyUpMaxElapsed=_curUpElapsed; // v23: セッション内の最大値を保持する（切り分け用）
+  // v19: フォールバックをセグメンテーションの鮮度から切り離す。v18までの
+  // 「!segFresh で6秒」条件は、屋内でも空プローブが割合0を返し続けるため
+  // XR実行中は segFresh が常に true になり、永久に発動しなかった（開始不能の
+  // もう一つの原因）。XR開始から12秒たっても上向きが取れなければ開始する。
+  // v23: 最終保険として、開始ボタン押下から6秒へ短縮する（上向き経路が本筋）。
+  // v25（方針転換）: 角度ゲートが実機の自然な姿勢と合わず開始できない問題が続いたため、
+  // 角度判定を開始の必須条件から外し、この時間経過の開始を本筋に一本化する。
+  // 経験開始（experienceStarted 成立＝このブロック内は確定）から1.5秒経過したら、
+  // 角度・XR状態によらず必ず開始する。角度の各経路（45°で0.8秒／累計／65°即時）は
+  // 「より早く始まる」ための任意経路として、この行より前に残してある。
+  if(!skyLocked&&expStartTime&&(now-expStartTime>1500)){ skyLocked=true; start=now; } // v25: 本筋の開始経路。起点は expStartTime（開始ボタン押下時・開始ボタンのハンドラで設定、performance.now系の単調時刻・ms）
+  if(!skyLocked&&!MASTHEAD_SUSPENDED&&mastheadTracked){ skyLocked=true; start=now; } // v07（修正6）: 題字が検出されていれば開始する／v10: 題字中止中は検出が体験に一切影響しないよう、この連動も止める
 }
 var t=(skyLocked&&start)?Math.max(0,(now-start)/1000):0; // v08（修正1）: 開始後は割合で時計を止めない
 frameDt=dt; // 題字演出の中央判定用フレーム時間
@@ -2308,6 +2728,14 @@ updateSnowBalls(dt,time);
 // 向く（修正4）。光の筋はそりの後方からリボン状に流す（修正2）。
 updateGravityUp();
 alignOrbitRigToGravity();
+alignNightSkyRigToGravity(); // v18（修正4）: 夜空ドームの天頂を重力の上へ一致させる
+updateNightSky(); // v18（修正4）: 視線の仰角に応じて夜空の効きを変える
+// v33: アニメーション分岐。選択値（selectedCourse）の anim で切り替える。
+// 現時点では全コースとも既存の周回アニメーション（'orbit'）。コース別の
+// アニメーション案が届いたら、ここへ case を追加して差し替える。
+switch(courseConfig().anim){
+case 'orbit':
+default:
 var flying=t>=ORBIT_START;
 santaGroup.visible=flying;
 if(flying){
@@ -2325,6 +2753,8 @@ if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2){
   showPhotoFrame();
   if(recStartedForRun&&!recStopDone){ recStopDone=true; stopVideoRecording(); }
 }
+break;
+}
 
 // v10（変更2）: 空間内の粒子文字・下線・副題は廃止した（textPoints／underline／
 // subtitle は生成側で常時非表示にしてある）。文字はサンタ1周後に画面固定の
@@ -2333,18 +2763,29 @@ if(!frameShown&&t>=ORBIT_START&&(t-ORBIT_START)*ORBIT_OMEGA>=Math.PI*2){
 updateMasthead(time); // 題字演出は空ARタイムラインと独立に更新（v10: 中止中のため実際には待機のまま）
 updatePhotoSanta(now,time); // v10（追加指示）: 写真保存後の中央サンタ＋BOX
 updatePhotoFrame(now); // v10（変更2）: フォトフレームの光の粒アニメーション
-photoBtnEl.style.display=(frameShown&&frameAnimDone&&!photoSantaActive)?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現後に、フレーム下辺の下へ出現させる／v14: 出現アニメーション（集光→七色の玉→白フラッシュ→フレーム）完了後に出現させる／v15（追加指示）: 中央サンタ表示中は写真ボタンを出さない
+photoBtnEl.style.display=(frameShown&&frameAnimDone&&!photoSantaActive)?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現後に、フレーム下辺の下へ出現させる／v14: 出現アニメーション（集光→七色の玉→白フラッシュ→フレーム）完了後に出現させる／v31: 流れは「集光→玉（見せ場）→爆発→ホワイトアウト→ホワイトイン」／v15（追加指示）: 中央サンタ表示中は写真ボタンを出さない
 // v08（修正5）: 空タイムラインの開始で自動で動画撮影を始め、終了で止める
 // v12（修正1）: 自動録画は一旦中止中のため開始しない（停止側は録画が始まっていなければ無害）
 if(!VIDEO_SUSPENDED&&skyLocked&&start&&!recStartedForRun){ recStartedForRun=true; startVideoRecording(); }
 if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoRecording(); }
 
 // UI文案は design-spec.md §5.2 の確定文に寄せる（GATHER中は文字への集中を妨げないため無表示）
-// v06: セグメンテーションが「空でない」と言っている間・空を失った間は屋外ガイドを出す。
-phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?((segFresh&&!skyGateOk)?'屋外で空に向けてください':'スマホを真上の空に向けてください'): frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
+// v18（修正2・修正3）: 開始前の案内は「スマホを空に向けてください」に統一し
+// （「真上の」「屋外で」は廃止）、画面中央へ大きく出す。開始（空ロック）と
+// 同時に中央表示を外して以降の文案へ切り替える＝案内文は開始とともに消える。
+phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?'まもなく サンタがやってきます':'';
+phaseEl.classList.toggle('promptCenter',!skyLocked);
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
 var videoStateTxt=VIDEO_SUSPENDED?'動画：中止中':({recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''); // v11（修正1）／v12（修正1）: 中止中はその旨を明示する
 var statusTxt='状態：'+(xrRunning?'ARモード':'プレビュー')+'／'+(segActive?('空 '+Math.round(skyRatio*100)+'%'):(skyLocked?'空ロック中':'空を探しています'))+'／'+(MASTHEAD_SUSPENDED?'題字：中止中':(mastheadTracked?'題字を検出':(mState==='run'?'題字デモ再生中':'題字を探しています')))+'／場面：'+phaseLabel(t)+(videoStateTxt?('／動画：'+videoStateTxt):'')+(photoPhase?('／写真：'+photoPhase):''); // v07: 現在フェーズも表示する／v10: 題字中止中はその旨を表示／v11: 動画・写真の状態も追えるようにする
+if(DEBUG_UI){ // v19: 次回の切り分け用に、現在の仰角と開始までの残り条件を出す（?debug=1 の時のみ。既定では非表示のまま）
+  var _egTxt=elevGrav===null?'--':Math.round(elevGrav*180/Math.PI)+'°';
+  var _edTxt=elevDO===null?'--':Math.round(elevDO*180/Math.PI)+'°';
+  var _upElapsed=skyUpSince?(now-skyUpSince)/1000:0; // v22: ロック判定（第1経路）に使う値そのもの（skyUpSince からの経過秒・実値のまま）。now は判定と同じフレーム・同じ時刻源
+  var _remain=Math.max(0,Math.min(SKY_LOCK_HOLD-_upElapsed,SKY_LOCK_HOLD-skyUpAccumSec)); // v22: 2経路のうちゴールに近い方の残り（秒・実値）
+  var _condTxt=skyLocked?'開始済み':(!experienceStarted?'開始ボタン待ち':(pointingUp?('上向き継続中・あと'+_remain.toFixed(2)+'秒'):'仰角不足（45°必要）'));
+  statusTxt+='／仰角：重力基準'+_egTxt+'・端末'+_edTxt+'／開始条件：'+_condTxt+'／ロック：'+(skyLocked?'済':'未')+'／上向き継続：'+_upElapsed.toFixed(2)+'秒／累計上向き：'+skyUpAccumSec.toFixed(2)+'秒／上向き状態：'+(skyUpState?'入':'切')+'／上向き継続最大：'+skyUpMaxElapsed.toFixed(2)+'秒／切替回数：'+skyUpToggleCount+'回'+'／開始から：'+(expStartTime?((now-expStartTime)/1000).toFixed(1)+'秒':'--')+'／フレーム：'+animateFrameCount+'／パイプライン駆動：'+pipelineDriveCount+'／エラー：'+(lastJsError||'なし')+'／選択：'+(selectedCourse||'未選択'); // v33: コース選択値を追加（未選択時は「未選択」） // v27: パイプライン経由の駆動回数を追加（AR中に増えれば移設経路が生きている）／v26: 開始ボタン押下からの経過（未開始時は --）と animate の実行回数を追加（ウォッチャーとループのどちらが動いているかの切り分け用） // v22: 第1経路の経過と第2経路の累計を両方実値で出す（丸め・上限で潰さない）／v23: セッション内の上向き継続の最大値と上向き状態の切替回数を追加（信号の落ち方の切り分け用）
+}
 if(animate._st!==statusTxt){ animate._st=statusTxt; document.getElementById('status').textContent=statusTxt; }
 document.getElementById('holdBtns').style.display = t>=48?'flex':'none'; // HOLD 48s〜「もう一度見る」（動画は終了後に「動画を見る」が出る）
 
