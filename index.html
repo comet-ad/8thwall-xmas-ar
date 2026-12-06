@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v44（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v45（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -620,7 +620,7 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
   nightSkyMesh.visible=s>0.01;
 }
 
-// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v44） ----------
+// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v45） ----------
 // チャッピー改修v2の GLB アニメーション（snow-jewel-c-finale-ar.glb、
 // 同名差し替え。34.58秒・クリップ名「Snow Jewel C Finale AR」・
 // 3,654トラック）を、Cコース選択時だけ読み込んで再生する。旧版
@@ -680,6 +680,13 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 // 実装は anchorSnowJewelRig で、開始時の視線の水平成分の方向へリグを
 // SNOW_JEWEL_BACK（10m）平行移動させる（フィールド全体が前方へずれる
 // ことと等価）。放射拡大（K=3.75）とスケール（0.5661）は不変。
+// v45: v44で地面に厳密一致させたところ実機で「地面に埋まって見える」との
+// 報告を受けたため、雪原の上面を地面からワールド換算で +1.0m 上げる
+// （SNOW_JEWEL_LIFT）。model.position.y はリグの子としてのモデル単位で、
+// リグスケール 0.5661 が効くため、持ち上げ量は LIFT/SCALE で換算する:
+// model.position.y=-SNOW_JEWEL_TOP+SNOW_JEWEL_LIFT/SNOW_JEWEL_SCALE
+// ≒ -0.68732+1.76647=1.07915。上面のワールド高さは
+// (1.07915+0.68732)×0.5661=ちょうど +1.0000m（数値検証済み）。
 // 手振りが終わるアニメーション終了時点で、既存のホワイトアウト
 // （0.30秒）→ホワイトイン（0.90秒）でフレーム（03_snow_jewel.png）を
 // 出す（showSnowFrame／frameSnowSeq）。「終了後3秒保持」は適用しない
@@ -689,6 +696,7 @@ var SNOW_JEWEL_HOLD_MS=0; // v43: アニメーション終了時点でホワイ�
 var SNOW_JEWEL_EYE=1.4; // 足元アンカーに使う想定の目線高さ（カメラ位置から gravUp 逆方向へ引く量）v35から維持
 var SNOW_JEWEL_TOP=0.68732; // v44: 雪原上面のモデル空間での高さ（実測）。読み込み時に model.position.y=-SNOW_JEWEL_TOP として上面をリグ原点（足元の地面）へ厳密に一致させる
 var SNOW_JEWEL_BACK=10; // v44: 起動の原点の後退量（m）。開始時の視線の水平方向へリグを前方へずらす量（原点を後ろへ下げることと等価）
+var SNOW_JEWEL_LIFT=1.0; // v45: 雪原の上面を地面から持ち上げる量（ワールドm）。model.position.y へはリグスケールで割ってモデル単位へ換算する
 var SNOW_JEWEL_SCALE=0.5661; // v43: リグ一様スケール（木の頂点の最大 8.833→5m: 5/8.833≒0.5661。改修v2の実測でも同一値のため据え置き）
 var snowJewelState='idle'; // idle|loading|ready|playing|done|failed
 var snowJewelRig=new THREE.Group(); snowJewelRig.visible=false; snowJewelRig.scale.setScalar(SNOW_JEWEL_SCALE); scene.add(snowJewelRig); // XR移行時は onStart で他リグと一緒に XR シーンへ移る／v43: 一様スケール 0.5661 をリグへ適用（アニメーションはモデル側で再生されるため動きと整合する）
@@ -924,7 +932,7 @@ function loadSnowJewel(){ // Cコース選択時にだけ呼ぶ（初期表示�
           if(!clip){ snowJewelState='failed'; return; }
           expandSnowJewelField(model,clip); // v43: 森と登場要素の配置を放射拡大する（木の高さ・形は変えない。寸法はリグの一様スケール 0.5661 が決める）
           // v43: 新しいGLBにもノード単位の追加スケールはかけない（旧版の雪原XZ×0.8は適用しない）。
-          model.position.y=-SNOW_JEWEL_TOP; // v44: 雪原の上面（実測ローカル +0.68732）をリグ原点の高さ（足元＝地面）へ厳密に合わせる（従来の -0.69 では上面が 0.0015m 下だった）
+          model.position.y=-SNOW_JEWEL_TOP+SNOW_JEWEL_LIFT/SNOW_JEWEL_SCALE; // v45: 雪原の上面を地面（リグ原点）から +1.0m（ワールド）へ持ち上げる。v44の -SNOW_JEWEL_TOP（上面＝地面ちょうど）から LIFT 分をモデル単位（÷SCALE）で加算 ≒ 1.07915
           snowJewelRig.add(model);
           snowJewelMixer=new THREE.AnimationMixer(model);
           snowJewelClipDur=clip.duration||17;
