@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v72（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v73（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -1019,7 +1019,7 @@ function startSkyOrbit(){
 }
 function resetSkyOrbitRun(){ skyOrbitStarted=false; skyOrbitFrameFired=false; if(skyOrbitAction){ try{ skyOrbitAction.stop(); }catch(e){} } if(skyOrbitState==='playing')skyOrbitState='ready'; }
 
-// ---------- Aコース: そりチームCGの差し替え（v39） ----------
+// ---------- Aコース: そりチームCGの差し替え（v39／v73: ヨー基準を実正面へ修正） ----------
 // 【経緯】v38 は Santa Sky Orbit GLB 全体を再生する方式にしたが、実機で
 // そりが出現しなかった。v39 では A の実効動作を v37.2 以前の 'orbit'
 // （コード駆動の周回＋光の帯＋エネルギーボール→フレーム）へ戻し、
@@ -1044,12 +1044,23 @@ function resetSkyOrbitRun(){ skyOrbitStarted=false; skyOrbitFrameFired=false; if
 // santaGroup（コード駆動）が決める。
 // 【寸法（実測）】焼き込んだ編隊の前後長（そり中心→トナカイ中心方向への
 // バウンディングボックス射影幅）は 6.745、そり中心はグループ原点付近
-// (0.07,0.18,-0.01)、前方向は (0.58,0,-2.56) 方向。従来チーム
-// santa-sleigh-team.glb は前後長 3.60・+X が前方・そり中心は原点付近
-// (-0.01,0.21,0)。よって スケール = 3.60 / 前後長 ≒ 0.534、
-// ヨー = atan2(dz,dx) ≒ -1.348 で前方向を +X へ合わせ、そり中心が
-// santaGroup 原点に来るようラッパーを寄せる（数値は読み込み時に実測
-// から再計算するので、ここに書いた値は実測記録）。
+// (0.07,0.18,-0.01)。従来チーム santa-sleigh-team.glb は前後長 3.60・
+// +X が前方・そり中心は原点付近 (-0.01,0.21,0)。よって
+// スケール = 3.60 / 前後長 ≒ 0.534（前後長の射影軸は従来どおり
+// 編隊軸＝そり中心→トナカイ中心で取る。数値は読み込み時に実測から
+// 再計算するので、ここに書いた値は実測記録）。
+// 【v73 修正: ヨーの基準を実正面へ】v39〜v72 は編隊軸 (0.58,0,-2.56)
+// 方向を「前方向」とみなし、ヨー = atan2(dz,dx) ≒ -1.348 で編隊軸を
+// +X へ合わせていた。しかし検証担当の実測で、編隊軸は実正面から
+// 約13度ずれており（トナカイ群の中心がソリの中心線から寄っている
+// ため）、編隊全体が進行方向に対して約13〜16度斜行していた。
+// 実正面はグループ局部 -Z である（根拠: ソリの Sleigh_dash が前・
+// Upholstered_backrest が後ろ、ランナーの反り上がりが -Z 端、
+// トナカイ7匹の顔パーツ＝虹彩→鼻→笑口が -Z 側へ並ぶ）。
+// よってヨーは局部 -Z を santaGroup の +X（＝進行方向）へ合わせる
+// -π/2 とする。アンカー（そり中心を santaGroup 原点へ寄せる計算）は
+// 同じヨーを使うため、そり中心の位置・スケール・周回タイミングは
+// 従来と変わらない。
 // 読み込みは A コース選択時のみ。失敗時は従来モデル
 // santa-sleigh-team.glb へフォールバックし、それも失敗したら従来の
 // 個別GLB／プリミティブ表示のまま体験を継続する。
@@ -1116,7 +1127,7 @@ function loadSkyTeamCg(){
         });
         var len=(maxP-minP)||1;
         var s=TEAM_CG_TARGET_LEN/len;
-        var yaw=Math.atan2(dz,dx);
+        var yaw=-Math.PI/2; // v73: 実正面（グループ局部 -Z）を +X（進行方向）へ合わせるヨー。旧 atan2(dz,dx) は編隊軸基準で約13度斜行していた
         var wrap=new THREE.Group();
         wrap.rotation.y=yaw;
         grp.scale.setScalar(s);
