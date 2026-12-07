@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v78（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v79（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -1373,8 +1373,19 @@ var mastheadPreviewSec=0;
 function loadMastheadGlb(){
   if(mastheadGlbState==='loading'||mastheadGlbState==='ready'||mastheadGlbState==='playing'||mastheadGlbState==='done')return;
   if(typeof THREE==='undefined'||typeof THREE.GLTFLoader==='undefined'){ failMastheadGlb(); return; }
+  // v79: 圧縮GLB（EXT_meshopt_compression が必須要件）の復号には MeshoptDecoder が必須。
+  // v77で圧縮版へ差し替えた際、この経路だけ復号設定が無く読み込みに失敗していた
+  // （C経路 loadSnowJewel と同じ方式に揃える）。デコーダ未読込・未対応なら失敗扱いにする。
+  if(typeof MeshoptDecoder==='undefined'||!MeshoptDecoder.supported){ failMastheadGlb(); return; }
   mastheadGlbState='loading';
-  new THREE.GLTFLoader().load(ASSET_BASE+MASTHEAD_GLB_FILE,
+  // デコーダの初期化（WASMコンパイル）完了を待ってから読み込む。初期化に
+  // 失敗した場合も failMastheadGlb で選択画面へ戻す。
+  MeshoptDecoder.ready.then(function(){
+    if(mastheadGlbState!=='loading')return;
+    try{
+      var mhLoader=new THREE.GLTFLoader();
+      mhLoader.setMeshoptDecoder(MeshoptDecoder); // デコーダはこのローダーだけに設定する（他GLBの読み込み経路には影響させない）
+      mhLoader.load(ASSET_BASE+MASTHEAD_GLB_FILE,
     function(gltf){
       try{
         var model=gltf.scene;
@@ -1391,6 +1402,8 @@ function loadMastheadGlb(){
     },
     undefined,
     function(){ failMastheadGlb(); });
+    }catch(e){ failMastheadGlb(); }
+  }).catch(function(){ failMastheadGlb(); });
 }
 function failMastheadGlb(){
   mastheadGlbState='failed';
