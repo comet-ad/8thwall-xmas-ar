@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v75（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v78（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -40,6 +40,10 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 /* v33: コース選択（A／B／C）オーバーレイ。「ARをはじめる」押下後に表示し、選ぶまで経験は開始しない。見た目はフォトフレームと同じゆめかわピンク基調 */
 #choiceOverlay{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,10,28,.88);color:#fff;text-align:center;padding:24px}
 #choiceOverlay h1{font-size:24px;margin:0 0 8px} #choiceOverlay p{font-size:14px;margin:4px 0;opacity:.92}
+/* v77: コース選択画面の背景動画（オープニング）。全面にループ再生し、UIはその上に重ねる。読み込めない場合は video を隠して従来の背景色表示へフォールバックする */
+#choiceBgVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+#choiceOverlay::before{content:'';position:absolute;inset:0;background:rgba(4,10,28,.38);z-index:1;pointer-events:none}
+#choiceOverlay h1,#choiceOverlay p,#choiceOverlay .choiceBtns{position:relative;z-index:2}
 .choiceBtns{display:flex;gap:16px;margin-top:18px}
 .choiceBtn{width:88px;height:88px;border:3px solid #FF9FBF;border-radius:50%;background:#FFF9FB;color:#d6336c;font-size:32px;font-weight:700;box-shadow:0 4px 16px rgba(255,159,191,.45);cursor:pointer}
 .choiceBtn:active{background:#FFC7DD}
@@ -148,6 +152,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 </div>
 <!-- コース選択（v33）: 「ARをはじめる」の後、A／B／C のいずれかを選ぶまで経験は開始しない。アニメーションとフォトフレームは選択値で分岐する（現時点では全コースに既存の内容を割り当てたプレースホルダー） -->
 <div id="choiceOverlay">
+<video id="choiceBgVideo" muted loop autoplay playsinline preload="auto"></video>
 <h1>コースを選んでください</h1>
 <p>コースによってアニメーションとフォトフレームが変わります</p>
 <div class="choiceBtns"><button class="choiceBtn" id="choiceA">A</button><button class="choiceBtn" id="choiceB">B</button><button class="choiceBtn" id="choiceC">C</button></div>
@@ -209,9 +214,9 @@ var selectedCourse=''; // v33: コース選択値（'A'／'B'／'C'、未選択�
 //   candy: 実測 x0.193〜0.786／y0.431〜0.794
 //   snow : 実測 x0.188〜0.812／y0.405〜0.734
 var COURSE_CONFIG={
-  A:{anim:'orbit',frame:'image',frameImg:'01_pink_ribbon.png',santaImg:'pink_santa_giving-alpha.png',box:{x0:0.191,y0:0.348,x1:0.805,y1:0.698}},
-  B:{anim:'masthead',frame:'image',frameImg:'02_candy_party.png',santaImg:'candy_santa_giving-alpha.png',box:{x0:0.178,y0:0.416,x1:0.801,y1:0.809}},
-  C:{anim:'snowjewel',frame:'image',frameImg:'03_snow_jewel.png',santaImg:'snow_santa_giving-alpha.png',box:{x0:0.173,y0:0.390,x1:0.827,y1:0.749}}
+  A:{anim:'orbit',frame:'image',frameImg:'01_pink_ribbon.png',santaImg:'pink_santa_giving-alpha.png',bgm:'bgm-a-jingle.mp3',box:{x0:0.191,y0:0.348,x1:0.805,y1:0.698}},
+  B:{anim:'masthead',frame:'image',frameImg:'02_candy_party.png',santaImg:'candy_santa_giving-alpha.png',bgm:'bgm-b-joy.mp3',box:{x0:0.178,y0:0.416,x1:0.801,y1:0.809}},
+  C:{anim:'snowjewel',frame:'image',frameImg:'03_snow_jewel.png',santaImg:'snow_santa_giving-alpha.png',bgm:'bgm-c-tree.mp3',box:{x0:0.173,y0:0.390,x1:0.827,y1:0.749}}
 };
 // v38: Aコースのアニメーションを Santa Sky Orbit GLB（'skyorbit'）へ差し替え、
 // Bコースは題字マーカー起動＋Masthead GLB（'masthead'）にした。Cは 'snowjewel' のまま。
@@ -620,17 +625,21 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
   nightSkyMesh.visible=s>0.01;
 }
 
-// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v72） ----------
+// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v72／v78） ----------
 // チャッピー更新版の GLB アニメーション（snow-jewel-c-finale-ar.glb、
-// 同名差し替え。55.417秒・クリップ名「Snow Jewel C Finale AR」・
+// 同名差し替え。71.702秒・クリップ名「Snow Jewel C Finale AR」・
 // 5,011トラック）を、Cコース選択時だけ読み込んで再生する。旧版
 // （改修v2・34.58秒）は読み込まない（ファイル自体は残置）。
 // A・Bコースと共通部（開始条件・フォールバック等）には一切触れない。
-// GLBは meshopt 圧縮版（11,818,820 bytes／元 27,572,972 bytes・
+// GLBは meshopt 圧縮版（11,828,820 bytes／元 28,437,908 bytes・
 // GitHub Webアップロード上限 25MB 超えのため）。圧縮は gltfpack
 // -cc -vpf -kn -af 0 -ac（-kn でノード名と階層を保持、-af 0／-ac で
 // トラックの再サンプルと定数トラック削除を止め、チャンネル数 5,011 と
-// 長さ 55.417秒を原版どおり維持。復号検証で原版と一致を確認済み）。
+// 長さ 71.702秒を原版どおり維持。復号検証で原版と一致を確認済み）。
+// v78: サンタ速度改修版（出現 6.458秒までは不変／出現〜着地区間は
+// 0.7倍速＝時刻×1.4286／着地以降は +16.286秒シフト。飛行区間の
+// 飾り付け・降雪も同率で遅くなる仕様はユーザー了承済み）。原版
+// （未圧縮）は course-c-source-v2/santa-speed/ に保管。
 // 読み込み時は MeshoptDecoder（three@0.128.0 の examples/js/libs・
 // CDN＋SRI で読込）をこのGLB専用の GLTFLoader へ設定し、デコーダ
 // 初期化（MeshoptDecoder.ready）の完了を待ってから読み込む。
@@ -638,17 +647,17 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
 // フォールバックする（接続は従来の failed 経路のまま）。
 //
 // （GLBを three r128 ハーネスで実測）
-// 降雪（全編。ただし降雪トラックは 34.58秒までで、その後は最後の
+// 降雪（全編。ただし降雪トラックは 46.6秒までで、その後は最後の
 // 姿勢のまま静止する＝GLB側の書き出し仕様）→ 森の全163本の木に
 // トナカイが1匹ずつ付き、ヒーローツリーのトナカイと合わせて全木で
 // 飾り付け（パス1 ≒2.2秒／パス2 ≒3.8秒／パス3 ≒5.5秒に点灯開始）
 // → サンタはモデルの正面（-Z）・水平距離50単位・高さ49に控え、
 // 約6.5秒に出現（スケール 0→0.76）→ 遠方を大きく弧を描きながら
-// 接近（約7〜15秒、半径 50→14）→ 約4秒/周のペースで周回しながら
-// 降下（約15〜44.5秒）→ 44.5秒に着地（(1.41, -3.82)＝改修v2と
+// 接近（約7〜20.7秒、半径 50→14）→ 約5.7秒/周のペースで周回しながら
+// 降下（約20.7〜60.7秒）→ 60.7秒に着地（(1.41, -3.82)＝改修v2と
 // 完全同一の着地位置）したタイミングで、全163本の梢の星＋
 // ヒーローの星（合計164個）が一斉に灯る → サンタ（腕）と
-// トナカイが手を振り続けて 55.42秒で終了する（着地後は約10.9秒）。
+// トナカイが手を振り続けて 71.70秒で終了する（着地後は約10.9秒）。
 //
 //
 // ・雪原 Snowfield: 中心が原点、広さ ±40（80×80）、上面はローカル
@@ -692,7 +701,7 @@ var SNOW_JEWEL_EYE=1.4; // 足元アンカーに使う想定の目線高さ（�
 var SNOW_JEWEL_SCALE=0.5661; // v47: リグ一様スケール（木の頂点の最大 8.833→5m: 5/8.833≒0.5661。新GLBでも実測で同一値のため据え置き）
 var snowJewelState='idle'; // idle|loading|ready|playing|done|failed
 var snowJewelRig=new THREE.Group(); snowJewelRig.visible=false; snowJewelRig.scale.setScalar(SNOW_JEWEL_SCALE); scene.add(snowJewelRig); // XR移行時は onStart で他リグと一緒に XR シーンへ移る／v43: 一様スケール 0.5661 をリグへ適用（アニメーションはモデル側で再生されるため動きと整合する）
-var snowJewelMixer=null, snowJewelAction=null, snowJewelClipDur=55.42; // v47: 新クリップ長 55.417秒
+var snowJewelMixer=null, snowJewelAction=null, snowJewelClipDur=71.70; // v78: サンタ速度改修版のクリップ長 71.702秒（初期値。読み込み時に clip.duration で上書きされる）
 var snowJewelRunStarted=false, snowJewelFrameFired=false, snowJewelFinishAt=0; // snowJewelFinishAt: アニメーション終了を検出した時刻（performance.now()・ミリ秒）
 var _sjX=new THREE.Vector3(), _sjZ=new THREE.Vector3(), _sjM=new THREE.Matrix4(), _sjCamPos=new THREE.Vector3();
 function alignSnowJewelRigToGravity(){ // snowJewelRig の +Y を重力の上へ一致させる（方位は固定基底 _rigA 参照。v51: v47 の方位合わせ分岐を廃止し v43 の形へ）
@@ -741,7 +750,7 @@ function anchorSnowJewelRig(){ // v61: カメラ原点は開始時点の足元�
 // （元の位置−中心））。
 // ・梢の星アンカー（163）: XZ は木の中心と完全一致（実測 0.000）
 // → 位置 XZ ×K、Y はそのまま（子の星は追随し、スケールトラック
-// で 44.5秒に一斉点灯する）。
+// で 60.7秒に一斉点灯する）。
 // ・ヒーローツリー: 位置チャンネル無し → ノード位置 XZ ×K（飾り
 // 一式と Final star は子ノードのため追随）。欠陥ノード
 // 'Hero Trunk'（森全体のメッシュ共有）は非表示にする。
@@ -1388,6 +1397,8 @@ function failMastheadGlb(){
   showXrNotice('題字アニメーションの読み込みに失敗しました。コースを選び直してください',8000);
   experienceStarted=false; selectedCourse='';
   var co=document.getElementById('choiceOverlay'); if(co)co.style.display='flex';
+  playChoiceBgVideo(); // v77: 選択画面へ戻るので背景動画を再開する
+  switchBgm(BGM_URL); // v76: 選択画面へ戻るので「きよしこの夜」へ戻す
 }
 function snapshotMastheadGlbPose(){
   mastheadGroup.getWorldPosition(mastheadGlbPosePos);
@@ -2307,7 +2318,10 @@ function phaseLabel(t){ // 状態表示用の現在フェーズ名（止まっ�
 // 「きよしこの夜」（パブリックドメイン曲）の自前編曲・合成音源。
 // スマホブラウザは自動再生をブロックするため、まず自動再生を試み、
 // ブロックされた場合は「ARをはじめる」タップと、画面への最初のタップ
-// （どこでも）を起点に再生を始める。選択後もコース中そのまま流れ続ける。
+// （どこでも）を起点に再生を始める。
+// v76: コース開始時にコース別の曲（COURSE_CONFIG.bgm）へ切り替え、
+// 選択画面へ戻ると「きよしこの夜」（BGM_URL）へ戻す。切り替えは
+// 0.5秒のフェードアウト→差し替え→フェードインで自然につなぐ。
 // ファイル未納品/読み込み失敗でも体験が止まらないよう全てガードする。
 var BGM_URL='./assets/bgm-christmas.mp3'; // v03: サイトルート基準
 var bgm=new Audio(); bgm.src=BGM_URL; bgm.loop=true; bgm.volume=0.35; bgm.preload='auto'; // 音量は控えめ
@@ -2327,10 +2341,65 @@ function startBgm(){
   if(!bgm.paused)return; // v72: 再生中なら何もしない（何度呼ばれても安全）
   try{ var p=bgm.play(); if(p&&p.catch)p.catch(function(){ /* 再生ブロック時は無視し、次のタップで再試行する */ }); }catch(e){}
 }
+// v76: コース別BGMの切り替え。コースの曲は COURSE_CONFIG.bgm（ファイル名）を
+// ASSET_BASE 基準で解決し、選択画面の曲は BGM_URL を使う。単一の Audio 要素を
+// 使い回すため、二重再生にはならない。読み込みエラー時の扱いは従来どおり
+// 上の error ハンドラに委ねる。
+function courseBgmUrl(course){
+  var cfg=COURSE_CONFIG[course]; if(!cfg||!cfg.bgm)return null;
+  return ASSET_BASE+cfg.bgm;
+}
+var bgmCurrentUrl=BGM_URL; // v76: 現在セットしている曲（同じ曲への無駄な差し替えを避ける）
+var bgmFadeTimer=null; // v76: フェード用タイマー（切り替えが重なったら先行分を止める）
+function switchBgm(url){
+  if(!bgmOk||!url)return;
+  if(url===bgmCurrentUrl){ startBgm(); return; } // 同じ曲なら差し替えず、再生の継続だけ担保する
+  bgmCurrentUrl=url;
+  if(bgmFadeTimer){ clearInterval(bgmFadeTimer); bgmFadeTimer=null; }
+  if(bgm.paused){ // まだ鳴っていない（自動再生ブロック中など）: フェードせず即差し替えし、開始は従来のタップ起点に委ねる
+    bgm.volume=0.35;
+    try{ bgm.src=url; bgm.load(); }catch(e){}
+    startBgm();
+    return;
+  }
+  var stepMs=25, steps=20, i=0, v0=bgm.volume; // 25ms×20ステップ=0.5秒でフェードアウト
+  bgmFadeTimer=setInterval(function(){
+    i++;
+    if(i<steps){ bgm.volume=Math.max(0,v0*(1-i/steps)); return; }
+    clearInterval(bgmFadeTimer); bgmFadeTimer=null;
+    try{ bgm.src=url; bgm.load(); }catch(e){}
+    startBgm(); // 差し替え直後は paused になるため、ここで再生を再開する
+    var j=0;
+    bgmFadeTimer=setInterval(function(){ // 0.5秒かけて音量 0.35 へフェードイン
+      j++;
+      bgm.volume=j>=steps?0.35:0.35*(j/steps);
+      if(j>=steps){ clearInterval(bgmFadeTimer); bgmFadeTimer=null; }
+    },stepMs);
+  },stepMs);
+}
 // v72: 自動再生がブロックされた場合の受け皿。画面のどこへのタップでも
 // （コース選択画面での最初のタップを含む）再生開始を試みる。
 document.addEventListener('pointerdown',function(){ startBgm(); });
 startBgm(); // v72: まず自動再生を試みる（ブロックされたらタップ起点に委ねる）
+// v77: コース選択画面の背景動画（オープニング）。パスは ASSET_BASE 基準で
+// 解決する（site／prototype で同一コードにするため HTML には書かない）。
+// ミュート＋playsinline なので自動再生できる。読み込みに失敗したら要素を
+// 隠し、従来の背景色表示へフォールバックする。選択画面が隠れている間は
+// 止めておき、表示のタイミングで再開する。BGM の再生フローには触れない。
+var choiceBgVideo=document.getElementById('choiceBgVideo');
+var choiceBgOk=true;
+if(choiceBgVideo){
+  choiceBgVideo.src=ASSET_BASE+'opening-bg.mp4';
+  choiceBgVideo.addEventListener('error',function(){ choiceBgOk=false; choiceBgVideo.style.display='none'; });
+}
+function playChoiceBgVideo(){
+  if(!choiceBgVideo||!choiceBgOk)return;
+  try{ var p=choiceBgVideo.play(); if(p&&p.catch)p.catch(function(){ /* 自動再生ブロック時は無視する */ }); }catch(e){}
+}
+function pauseChoiceBgVideo(){
+  if(!choiceBgVideo)return;
+  try{ choiceBgVideo.pause(); }catch(e){}
+}
 document.getElementById('muteBtn').addEventListener('click',function(){
   bgm.muted=!bgm.muted;
   this.textContent=bgm.muted?'🔇 BGM':'🔊 BGM';
@@ -2341,13 +2410,16 @@ document.getElementById('startBtn').addEventListener('click',function(){
   // （ウォッチャー／animate のフォールバック）は一切進まない。
   document.getElementById('startOverlay').style.display='none';
   document.getElementById('choiceOverlay').style.display='flex';
+  playChoiceBgVideo(); // v77: 背景動画（オープニング）を再生する
   startBgm(); // v72: コース選択画面が開くこのタップを起点にBGM開始（オープニングから流す）
 });
 // v33: コース選択 → 経験開始。選択タップもユーザー操作なので、BGM再生・
 // ジャイロ許可・カメラ許可フローは従来どおりこの起点で開始できる。
 function selectCourse(course){
   selectedCourse=course;
+  switchBgm(courseBgmUrl(course)); // v76: コース開始時にそのコースの曲へ切り替える
   document.getElementById('choiceOverlay').style.display='none';
+  pauseChoiceBgVideo(); // v77: 選択画面が隠れるので背景動画を止める
   preloadCourseAssets(course); // v34: 選択したコースのフレーム／サンタだけを読み始める（初期表示では読まない）
   if(course==='A')loadSkyTeamCg(); // v39: A選択時にだけ、そりチームCG差し替え用GLBを読み込み始める
   if(course==='B'){ loadMastheadGlb(); var mb=document.getElementById('mastheadBtn'); if(mb)mb.style.display=''; } // v38: Bコース専用GLB（題字）も選択時にだけ読み込む。題字ボタンはB選択時だけ出す（手動開始用）
@@ -3696,7 +3768,7 @@ alignOrbitRigToGravity();
 alignNightSkyRigToGravity(); // v18（修正4）: 夜空ドームの天頂を重力の上へ一致させる
 updateNightSky(); // v18（修正4）: 視線の仰角に応じて夜空の効きを変える
 // v33: アニメーション分岐。選択値（selectedCourse）の anim で切り替える。
-// v47: Cコースは 'snowjewel'（GLBアニメーション「Snow Jewel C Finale AR」55.42秒）。
+// v47: Cコースは 'snowjewel'（GLBアニメーション「Snow Jewel C Finale AR」71.70秒／v78: サンタ速度改修版）。
 // ただし GLB の読み込みに失敗した場合は従来の周回＋Canvasボールの流れへ
 // フォールバックする（_effAnim を 'orbit' へ読み替えるだけで、orbit 側の
 // コードは無変更）。読み込み中は雪と夜空だけが流れ、完了したフレームから
@@ -3801,7 +3873,7 @@ if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoReco
 // v18（修正2・修正3）: 開始前の案内は「スマホを空に向けてください」に統一し
 // （「真上の」「屋外で」は廃止）、画面中央へ大きく出す。開始（空ロック）と
 // 同時に中央表示を外して以降の文案へ切り替える＝案内文は開始とともに消える。
-phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : (selectedCourse==='B'&&!skyLocked)?'長崎新聞（紙面）の題字をカメラに映してください' : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?(_effAnim==='snowjewel'?(t<6.5?'✨ トナカイたちが木に飾りを付けています':'🎅 遠くの空にサンタが現れました'):'まもなく サンタがやってきます'):(_effAnim==='snowjewel'?(t<15?'🛷 サンタが遠くを大きく回っています':t<44.5?'🎅 サンタが光の帯を引いて近づいてきます':t<46?'⭐ すべての木のてっぺんに星が灯りました':'👋 サンタとトナカイが手を振っています'):''); // v47: Cコースの案内文を新時間軸（飾り付け→サンタ出現→遠方周回→接近→全木の星→手振り）に合わせて更新（A・Bの文案は無変更）／v40: Bの案内文を新聞（紙面）前提の文案「長崎新聞（紙面）の題字をカメラに映してください」へ更新
+phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : (selectedCourse==='B'&&!skyLocked)?'長崎新聞（紙面）の題字をカメラに映してください' : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?(_effAnim==='snowjewel'?(t<6.5?'✨ トナカイたちが木に飾りを付けています':'🎅 遠くの空にサンタが現れました'):'まもなく サンタがやってきます'):(_effAnim==='snowjewel'?(t<18.7?'🛷 サンタが遠くを大きく回っています':t<60.7?'🎅 サンタが光の帯を引いて近づいてきます':t<62.2?'⭐ すべての木のてっぺんに星が灯りました':'👋 サンタとトナカイが手を振っています'):''); // v47: Cコースの案内文を新時間軸（飾り付け→サンタ出現→遠方周回→接近→全木の星→手振り）に合わせて更新（A・Bの文案は無変更）／v78: サンタ速度改修版の時間軸に合わせて境界を再計算（遠方周回〜18.7秒／接近〜60.7秒／全木の星〜62.2秒）／v40: Bの案内文を新聞（紙面）前提の文案「長崎新聞（紙面）の題字をカメラに映してください」へ更新
 phaseEl.classList.toggle('promptCenter',!skyLocked);
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
 var videoStateTxt=VIDEO_SUSPENDED?'動画：中止中':({recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''); // v11（修正1）／v12（修正1）: 中止中はその旨を明示する
