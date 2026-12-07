@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v73（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v75（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -863,14 +863,37 @@ if(fd<bd){ bd=fd; best=q;}
 }
 return best;
 };
+// v75: 最寄りと2番目の木の距離差（マージン）も返す。マージンが大きい成分は境界から遠く、多数決の対象外にする
+var nearestTwo=function(x,z){
+var gx=Math.floor(x/gcell), gz=Math.floor(z/gcell), best=-1, bd=Infinity, bd2=Infinity, ax, az, q, lst;
+for(ax=gx-1;ax<=gx+1;ax++)for(az=gz-1;az<=gz+1;az++){
+lst=grid[ax+':'+az]; if(!lst)continue;
+for(q=0;q<lst.length;q++){
+var ndx=x-centers[lst[q]][0], ndz=z-centers[lst[q]][1], nd=ndx*ndx+ndz*ndz;
+if(nd<bd){ bd2=bd; bd=nd; best=lst[q]; }
+else if(nd<bd2&&lst[q]!==best){ bd2=nd; }
+}
+}
+if(best<0||bd2===Infinity){
+bd=Infinity; bd2=Infinity; best=-1;
+for(q=0;q<centers.length;q++){
+var fdx=x-centers[q][0], fdz=z-centers[q][1], fd=fdx*fdx+fdz*fdz;
+if(fd<bd){ bd2=bd; bd=fd; best=q; }
+else if(fd<bd2){ bd2=fd; }
+}
+}
+return [best, Math.sqrt(bd2)-Math.sqrt(bd)];
+};
 var doneGeo={}, bw=new THREE.Vector3(), bn=new THREE.Vector3();
+// v75: まず全ジオメトリの連結成分（ファセット）を集め、成分の重心に最も近い木で仮ラベルを付ける
+var geoJobs=[], allCen=[], allLabel=[], allMargin=[];
 for(var mi=0;mi<meshes.length;mi++){
 var geo=meshes[mi].geometry;
 if(doneGeo[geo.uuid])continue; doneGeo[geo.uuid]=true; // 'Hero Trunk' と共有するジオメトリの二重処理を防ぐ
 var posA=geo.attributes.position, arr=posA.array, nvtx=posA.count;
 var toModel=new THREE.Matrix4(); toModel.copy(meshes[mi].matrixWorld);
 var fromModel=new THREE.Matrix4(); fromModel.copy(toModel).invert(); // r128では Matrix4.getInverse() が削除済みのため copy().invert() を使う
-// v72: 全頂点をモデル空間へ移し、連結成分（ファセット）単位で処理する
+// 全頂点をモデル空間へ移し、連結成分（ファセット）単位で処理する
 var mxx=new Float64Array(nvtx), myy=new Float64Array(nvtx), mzz=new Float64Array(nvtx), vi;
 for(vi=0;vi<nvtx;vi++){
 bw.set(arr[vi*3],arr[vi*3+1],arr[vi*3+2]).applyMatrix4(toModel);
@@ -884,25 +907,78 @@ for(pi=0;pi<nvtx;pi++)par[pi]=pi;
 var findRoot=function(a){ while(par[a]!==a){ par[a]=par[par[a]]; a=par[a]; } return a; };
 var unite=function(a,b){ var ra=findRoot(a), rb=findRoot(b); if(ra!==rb)par[ra]=rb; };
 for(var fi=0;fi+2<tris.length;fi+=3){ unite(tris[fi],tris[fi+1]); unite(tris[fi+1],tris[fi+2]); }
-var compCen={}, compOff={}, ci2, root2, ccv;
+var roots=new Int32Array(nvtx), compSum={}, ci2, root2, ccv;
 for(ci2=0;ci2<nvtx;ci2++){
-root2=findRoot(ci2);
-ccv=compCen[root2]||(compCen[root2]=[0,0,0]);
-ccv[0]+=mxx[ci2]; ccv[1]+=mzz[ci2]; ccv[2]++;
+root2=findRoot(ci2); roots[ci2]=root2;
+ccv=compSum[root2]||(compSum[root2]=[0,0,0,0]);
+ccv[0]+=mxx[ci2]; ccv[1]+=myy[ci2]; ccv[2]+=mzz[ci2]; ccv[3]++;
 }
-for(var ckey in compCen){
-ccv=compCen[ckey];
-var ccix=nearestCenter(ccv[0]/ccv[2],ccv[1]/ccv[2]);
-compOff[ckey]=ccix>=0?[(K-1)*centers[ccix][0],(K-1)*centers[ccix][1]]:[0,0];
+var compBase=allLabel.length, compRoots=[];
+for(var ckey2 in compSum){
+ccv=compSum[ckey2];
+var cnx=ccv[0]/ccv[3], cny=ccv[1]/ccv[3], cnz=ccv[2]/ccv[3];
+compRoots.push(+ckey2);
+allCen.push(cnx,cny,cnz);
+var nt=nearestTwo(cnx,cnz);
+allLabel.push(nt[0]);
+allMargin.push(nt[1]);
 }
-for(vi=0;vi<nvtx;vi++){
-var off=compOff[findRoot(vi)];
-bn.set(mxx[vi]+off[0],myy[vi],mzz[vi]+off[1]).applyMatrix4(fromModel);
-arr[vi*3]=bn.x; arr[vi*3+1]=bn.y; arr[vi*3+2]=bn.z;
+geoJobs.push({geo:geo,posA:posA,arr:arr,fromModel:fromModel,mxx:mxx,myy:myy,mzz:mzz,roots:roots,compRoots:compRoots,compBase:compBase});
 }
-posA.needsUpdate=true;
-if(geo.computeBoundingSphere)geo.computeBoundingSphere();
-if(geo.computeBoundingBox)geo.computeBoundingBox();
+// v75: 近傍成分の多数決で仮ラベルを補正する。隣の木の樹冠に埋まっていた成分は重心判定だけでは
+// 手前の木に付いてしまい、拡大後に浮いた破片（刃状のファセット）として残るため、
+// 周囲8成分のうち6以上が別の木に属する成分は、その木へ付け替える（最大5回反復、変化が無くなれば終了）。
+var nComp=allLabel.length;
+if(nComp){
+var vcell=1.2, vgrid={}, ci3;
+for(ci3=0;ci3<nComp;ci3++){
+var vk=(Math.floor(allCen[ci3*3]/vcell)+64)*65536+(Math.floor(allCen[ci3*3+1]/vcell)+8)*256+(Math.floor(allCen[ci3*3+2]/vcell)+64);
+(vgrid[vk]||(vgrid[vk]=[])).push(ci3);
+}
+for(var vpass=0;vpass<5;vpass++){
+var flips=[];
+for(ci3=0;ci3<nComp;ci3++){
+if(allMargin[ci3]>=2.0)continue; // 境界から遠い成分は付け替え対象にしない（処理時間の節約）
+if(allCen[ci3*3+1]<1.0)continue; // 地面際（幹の根元・裾）の成分は付け替えない。根元は木同士と地面の面が入り組み、多数決が効かず板状の浮きが出るため
+var cx=allCen[ci3*3], cy=allCen[ci3*3+1], cz=allCen[ci3*3+2];
+var gx=Math.floor(cx/vcell), gy=Math.floor(cy/vcell), gz=Math.floor(cz/vcell);
+var topD=[], topL=[], ax2, ay2, az2, lst2, q2, oi, dx, dy, dz, dd, ins;
+for(ax2=gx-1;ax2<=gx+1;ax2++)for(ay2=gy-1;ay2<=gy+1;ay2++)for(az2=gz-1;az2<=gz+1;az2++){
+lst2=vgrid[(ax2+64)*65536+(ay2+8)*256+(az2+64)]; if(!lst2)continue;
+for(q2=0;q2<lst2.length;q2++){
+oi=lst2[q2]; if(oi===ci3)continue;
+dx=allCen[oi*3]-cx; dy=allCen[oi*3+1]-cy; dz=allCen[oi*3+2]-cz;
+dd=dx*dx+dy*dy+dz*dz; if(dd>2.25)continue;
+ins=topD.length;
+while(ins>0&&topD[ins-1]>dd)ins--;
+if(ins<8){ topD.splice(ins,0,dd); topL.splice(ins,0,allLabel[oi]); if(topD.length>8){ topD.pop(); topL.pop(); } }
+}
+}
+if(topL.length<5)continue;
+var cnt={}, bi, bestL=-1, bestC=0;
+for(bi=0;bi<topL.length;bi++){ cnt[topL[bi]]=(cnt[topL[bi]]||0)+1; if(cnt[topL[bi]]>bestC){ bestC=cnt[topL[bi]]; bestL=topL[bi]; } }
+if(bestL>=0&&bestL!==allLabel[ci3]&&bestC>=6)flips.push(ci3,bestL);
+}
+if(!flips.length)break;
+for(var fi2=0;fi2<flips.length;fi2+=2)allLabel[flips[fi2]]=flips[fi2+1];
+}
+}
+// ラベル確定後、ジオメトリごとに成分オフセットを適用する
+for(var mj=0;mj<geoJobs.length;mj++){
+var job=geoJobs[mj], geo2=job.geo, posA2=job.posA, arr2=job.arr;
+var compOff={}, cr, cl;
+for(cr=0;cr<job.compRoots.length;cr++){
+cl=allLabel[job.compBase+cr];
+compOff[job.compRoots[cr]]=cl>=0?[(K-1)*centers[cl][0],(K-1)*centers[cl][1]]:[0,0];
+}
+for(var vj=0;vj<job.roots.length;vj++){
+var off2=compOff[job.roots[vj]];
+bn.set(job.mxx[vj]+off2[0],job.myy[vj],job.mzz[vj]+off2[1]).applyMatrix4(job.fromModel);
+arr2[vj*3]=bn.x; arr2[vj*3+1]=bn.y; arr2[vj*3+2]=bn.z;
+}
+posA2.needsUpdate=true;
+if(geo2.computeBoundingSphere)geo2.computeBoundingSphere();
+if(geo2.computeBoundingBox)geo2.computeBoundingBox();
 }
 }
 }
@@ -1019,7 +1095,7 @@ function startSkyOrbit(){
 }
 function resetSkyOrbitRun(){ skyOrbitStarted=false; skyOrbitFrameFired=false; if(skyOrbitAction){ try{ skyOrbitAction.stop(); }catch(e){} } if(skyOrbitState==='playing')skyOrbitState='ready'; }
 
-// ---------- Aコース: そりチームCGの差し替え（v39／v73: ヨー基準を実正面へ修正） ----------
+// ---------- Aコース: そりチームCGの差し替え（v39／v73: ヨー基準を実正面へ修正／v74: トナカイ姿勢補正） ----------
 // 【経緯】v38 は Santa Sky Orbit GLB 全体を再生する方式にしたが、実機で
 // そりが出現しなかった。v39 では A の実効動作を v37.2 以前の 'orbit'
 // （コード駆動の周回＋光の帯＋エネルギーボール→フレーム）へ戻し、
@@ -1089,6 +1165,101 @@ function installTeamCg(wrap){
   santaGroup.add(wrap);
   applyTeamCgVisibility();
 }
+// 【v74 修正: トナカイをサンタと同じ方向に立たせる】
+// 焼き込んだポーズでは、トナカイ7匹全員が「仰向けに約90度回転」して
+// いる（実測: 顔法線は進行方向 +X から 80〜91度ずれ、頭頂方向は +Y
+// から 82〜92度ずれ。頭頂がそり側 -X を向き、顔が上向き）。擬人化した
+// 直立キャラクター造形のため、サンタ（顔=+X・頭頂=+Y で立つ）と同じ
+// 向きに立たせる。各トナカイの頭部フレーム（両目=虹彩・鼻・角の重心
+// から実測）をサンタ基準へ合わせる回転を、各個体の重心まわりに
+// コード側で補正する。編隊位置・そり・サンタ・周回軌道は変更しない。
+// 計測・補正に失敗した個体は無補正のまま残す（従来表示へ劣化）。
+function v74DeerVerts(deer,matKey,xform){
+  var out=[]; var v=new THREE.Vector3();
+  deer.traverse(function(o){
+    if(!o.isMesh)return;
+    if(matKey){
+      var mn=((Array.isArray(o.material)?o.material[0]:o.material).name||'').toLowerCase();
+      if(mn.indexOf(matKey)<0)return;
+    }
+    var pos=o.geometry.attributes.position, m=o.matrixWorld;
+    for(var i=0;i<pos.count;i++){ v.fromBufferAttribute(pos,i).applyMatrix4(m); if(xform)v.applyMatrix4(xform); out.push([v.x,v.y,v.z]); }
+  });
+  return out;
+}
+function v74Centroid(vs){ var c=[0,0,0]; for(var i=0;i<vs.length;i++){ c[0]+=vs[i][0]; c[1]+=vs[i][1]; c[2]+=vs[i][2]; } return [c[0]/vs.length,c[1]/vs.length,c[2]/vs.length]; }
+function v74Sub(a,b){ return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]; }
+function v74Dot(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+function v74Cross(a,b){ return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]; }
+function v74Norm(a){ var l=Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2])||1; return [a[0]/l,a[1]/l,a[2]/l]; }
+function v74EyePair(pts){ // 虹彩頂点を2クラスタ（両目）に分ける
+  var mn=[Infinity,Infinity,Infinity], mx=[-Infinity,-Infinity,-Infinity];
+  pts.forEach(function(p){ for(var i=0;i<3;i++){ if(p[i]<mn[i])mn[i]=p[i]; if(p[i]>mx[i])mx[i]=p[i]; } });
+  var ax=0,bd=0; for(var i=0;i<3;i++){ var d=mx[i]-mn[i]; if(d>bd){ bd=d; ax=i; } }
+  var mid=(mn[ax]+mx[ax])/2, c1=[], c2=[];
+  pts.forEach(function(p){ (p[ax]<mid?c1:c2).push(p); });
+  for(var it=0;it<20;it++){
+    if(!c1.length||!c2.length)break;
+    var m1=v74Centroid(c1), m2=v74Centroid(c2), n1=[], n2=[];
+    pts.forEach(function(p){
+      var d1=(p[0]-m1[0])*(p[0]-m1[0])+(p[1]-m1[1])*(p[1]-m1[1])+(p[2]-m1[2])*(p[2]-m1[2]);
+      var d2=(p[0]-m2[0])*(p[0]-m2[0])+(p[1]-m2[1])*(p[1]-m2[1])+(p[2]-m2[2])*(p[2]-m2[2]);
+      (d1<d2?n1:n2).push(p);
+    });
+    if(n1.length===c1.length&&n2.length===c2.length)break;
+    c1=n1; c2=n2;
+  }
+  return [v74Centroid(c1),v74Centroid(c2)];
+}
+function v74DeerFrame(deer,xform){ // 頭部フレーム F=顔法線, U=頭頂方向, S=F×U
+  var iris=v74DeerVerts(deer,'irises',xform);
+  var nose=v74DeerVerts(deer,'lacquer',xform);
+  var ant=v74DeerVerts(deer,'antlers',xform);
+  if(iris.length<10||!nose.length||!ant.length)return null;
+  var eyes=v74EyePair(iris);
+  var eyeMid=v74Centroid(iris);
+  var noseC=v74Centroid(nose), antC=v74Centroid(ant);
+  var L0=v74Sub(eyes[1],eyes[0]); // 両目を結ぶ軸（符号は不定）
+  var D=v74Sub(noseC,eyeMid); // 目→鼻（顔面内の向き）
+  var F=v74Norm(v74Cross(L0,D));
+  var U=v74Norm(v74Cross(F,L0));
+  var A=v74Sub(antC,eyeMid); // 角は頭頂側にあることで U の符号を確定
+  if(v74Dot(U,A)<0){ F=[-F[0],-F[1],-F[2]]; U=[-U[0],-U[1],-U[2]]; }
+  var Call=v74Centroid(v74DeerVerts(deer,null,xform));
+  if(v74Dot(F,v74Sub(Call,eyeMid))>0)F=[-F[0],-F[1],-F[2]]; // 体の重心は顔の背面側 → F の符号を確定
+  var S=v74Cross(F,U);
+  return {F:F,U:U,S:S};
+}
+function fixDeerPostureV74(deerSub){
+  try{
+    santaGroup.updateMatrixWorld(true);
+    var inv=new THREE.Matrix4().copy(deerSub.matrixWorld).invert(); // 世界→deerSub局部（ピボットを差し込む空間）
+    var nm=new THREE.Matrix3().getNormalMatrix(inv);
+    function toLocal(d){ var v=new THREE.Vector3(d[0],d[1],d[2]).applyMatrix3(nm); var l=v.length()||1; return [v.x/l,v.y/l,v.z/l]; }
+    // サンタ基準（顔=+X, 頭頂=+Y, S=F×U=+Z）を deerSub 局部へ変換
+    var Ft=toLocal([1,0,0]), Ut=toLocal([0,1,0]), St=toLocal([0,0,1]);
+    var Bs=new THREE.Matrix4().makeBasis(new THREE.Vector3(Ft[0],Ft[1],Ft[2]),new THREE.Vector3(Ut[0],Ut[1],Ut[2]),new THREE.Vector3(St[0],St[1],St[2]));
+    var deers=deerSub.children.slice();
+    deers.forEach(function(deer){
+      try{
+        var fr=v74DeerFrame(deer,inv);
+        if(!fr)return;
+        var Bd=new THREE.Matrix4().makeBasis(new THREE.Vector3(fr.F[0],fr.F[1],fr.F[2]),new THREE.Vector3(fr.U[0],fr.U[1],fr.U[2]),new THREE.Vector3(fr.S[0],fr.S[1],fr.S[2]));
+        var R=Bs.clone().multiply(Bd.clone().invert());
+        var C=v74Centroid(v74DeerVerts(deer,null,inv));
+        var pivot=new THREE.Group(); pivot.name='v74pivot';
+        pivot.position.set(C[0],C[1],C[2]);
+        var parent=deer.parent; if(!parent)return;
+        parent.remove(deer);
+        deer.position.set(deer.position.x-C[0],deer.position.y-C[1],deer.position.z-C[2]);
+        pivot.add(deer);
+        pivot.quaternion.setFromRotationMatrix(R);
+        parent.add(pivot);
+      }catch(e){ /* この個体は無補正のまま */ }
+    });
+    santaGroup.updateMatrixWorld(true);
+  }catch(e){ /* 補正全体を諦め、従来表示のまま継続 */ }
+}
 function loadSkyTeamCg(){
   if(teamCgState!=='idle')return;
   if(typeof THREE==='undefined'||typeof THREE.GLTFLoader==='undefined'){ loadTeamCgFallback(); return; }
@@ -1136,6 +1307,7 @@ function loadSkyTeamCg(){
         wrap.position.copy(anchor).multiplyScalar(-1); // そり中心を santaGroup 原点へ
         teamCgState='ready';
         installTeamCg(wrap);
+        fixDeerPostureV74(deerSub); // v74: トナカイをサンタと同じ方向に立たせる
       }catch(e){ loadTeamCgFallback(); }
     },
     undefined,
