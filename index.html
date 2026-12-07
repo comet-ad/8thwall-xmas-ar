@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v79（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v80（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -1714,9 +1714,9 @@ this.style.display='none';
 // ============================================================
 // ---------- 長崎新聞題字（v02追加・空ARタイムラインとは独立） ----------
 // 題字が画面内にある時: 題字が扉のように開く → サンタが顔を出す
-// → プレゼントBOXを差し出す → BOXタップで長崎新聞HPへ。
+// → プレゼントBOXを差し出す → BOXタップで公式LINEへ（v80で変更）。
 // ============================================================
-var NAGASAKI_HP_URL='https://www.nagasaki-np.co.jp/';
+var NAGASAKI_HP_URL='https://line.me/R/ti/p/%40946wsuos'; // v80: 最終遷移先を長崎新聞HPから公式LINEへ変更
 function openNagasakiHP(){ // v11（修正7）: HP遷移の共通経路。pointerdown のレイキャストと pointerup の中央タップが重なっても二重に開かないよう、短時間の重複を抑える
   var n=performance.now();
   if(openNagasakiHP._last&&n-openNagasakiHP._last<900)return;
@@ -2138,7 +2138,7 @@ canvas.addEventListener('pointerdown',function(e){
   var mouse=new THREE.Vector2((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);
   raycaster.setFromCamera(mouse,(xrRunning&&xrSceneObj)?xrSceneObj.camera:camera);
   if(raycaster.intersectObjects([boxHitProxy,presentBox],true).length>0){
-    openNagasakiHP(); // 長崎新聞HPを新規タブで開く
+    openNagasakiHP(); // 遷移先を新規タブで開く（v80: 公式LINE）
   }
 });
 // v11（修正7）: レイキャストが端末側で拾えない場合の保険として、写真保存後の
@@ -3567,7 +3567,7 @@ var santaImgEl=document.getElementById('santaImg');
 // v34: 初期表示では src を設定しない（コース選択後に preloadCourseAssets が
 // そのコースのサンタを設定する）。旧 santa-present-alpha.png の即時読み込みは廃止。
 santaImgEl.addEventListener('load',function(){ applySantaBoxRect(); }); // 実寸が分かった時点でタップ矩形を正す
-document.getElementById('santaBoxTap').addEventListener('click',function(){ openNagasakiHP(); }); // BOXタップで長崎新聞HPへ
+document.getElementById('santaBoxTap').addEventListener('click',function(){ openNagasakiHP(); }); // BOXタップで公式LINEへ（v80で変更）
 function startPhotoSanta(){
   if(!santaImgEl.getAttribute('src')){ santaImgEl.src=ASSET_BASE+courseConfig().santaImg; applySantaBoxRect(); } // v34: 万一未設定ならコースのサンタを設定してから出す
   photoSantaActive=true; photoSantaT0=performance.now(); photoPhase='中央サンタ表示中'; // v11（修正7）: 段階を状態表示で追えるようにする
