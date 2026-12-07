@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v71（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v72（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -620,7 +620,7 @@ function updateNightSky(){ // 視線の仰角に応じて効きを滑らかに�
   nightSkyMesh.visible=s>0.01;
 }
 
-// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v71） ----------
+// ---------- Cコース専用アニメーション「Snow Jewel C Finale」（v72） ----------
 // チャッピー更新版の GLB アニメーション（snow-jewel-c-finale-ar.glb、
 // 同名差し替え。55.417秒・クリップ名「Snow Jewel C Finale AR」・
 // 5,011トラック）を、Cコース選択時だけ読み込んで再生する。旧版
@@ -722,9 +722,17 @@ function anchorSnowJewelRig(){ // v61: カメラ原点は開始時点の足元�
 // アンカー」と「梢の星アンカー」が付いた。木の中心は Spruce
 // アンカーの位置が正確に与えるため、森メッシュの頂点移動は
 // 高さマップ検出（v43方式・139本）から、このアンカー163本を
-// 中心に使う方式へ改めた（頂点ごとに最寄りアンカーの移動量
-// (K−1)×中心 だけ平行移動し、木の形・幅・高さは変えない。
-// ジオメトリは 'Hero Trunk' と共有されるため一度だけ処理する）。
+// 中心に使う方式へ改めた（最寄りアンカーの移動量 (K−1)×中心 だけ
+// 平行移動し、木の形・幅・高さは変えない。ジオメトリは
+// 'Hero Trunk' と共有されるため一度だけ処理する）。
+// v72: 割当を頂点単位から連結成分（ファセット）単位へ変更した。
+// 森メッシュは微小ファセットの集合（成分は最大14頂点）で、頂点
+// ごとに割当が割れると拡大時にファセットが引き裂かれ、木と木を
+// 結ぶ膜状三角形になっていた（実機報告「針葉樹が隣の針葉樹と
+// 繋がっている」の原因。現行方式では拡大後に辺長1.0超の三角形が
+// 原画比で新たに14,641個発生し、最長辺は約33.8単位に達していた）。
+// 成分の重心で中心を決めて成分ごと一様に平行移動すれば、拡大で
+// 新たに伸びる三角形はゼロになる（オフライン検証済み）。
 //
 // ・Spruce アンカー（163）: 位置＝木の中心 → 位置 XZ ×K（子の
 // 飾りパス3種は追随）。
@@ -859,15 +867,38 @@ var doneGeo={}, bw=new THREE.Vector3(), bn=new THREE.Vector3();
 for(var mi=0;mi<meshes.length;mi++){
 var geo=meshes[mi].geometry;
 if(doneGeo[geo.uuid])continue; doneGeo[geo.uuid]=true; // 'Hero Trunk' と共有するジオメトリの二重処理を防ぐ
-var posA=geo.attributes.position, arr=posA.array;
+var posA=geo.attributes.position, arr=posA.array, nvtx=posA.count;
 var toModel=new THREE.Matrix4(); toModel.copy(meshes[mi].matrixWorld);
 var fromModel=new THREE.Matrix4(); fromModel.copy(toModel).invert(); // r128では Matrix4.getInverse() が削除済みのため copy().invert() を使う
-for(var vi=0;vi<arr.length;vi+=3){
-bw.set(arr[vi],arr[vi+1],arr[vi+2]).applyMatrix4(toModel);
-var cix=nearestCenter(bw.x,bw.z);
-if(cix>=0){ bw.x+=(K-1)*centers[cix][0]; bw.z+=(K-1)*centers[cix][1];}
-bn.copy(bw).applyMatrix4(fromModel);
-arr[vi]=bn.x; arr[vi+1]=bn.y; arr[vi+2]=bn.z;
+// v72: 全頂点をモデル空間へ移し、連結成分（ファセット）単位で処理する
+var mxx=new Float64Array(nvtx), myy=new Float64Array(nvtx), mzz=new Float64Array(nvtx), vi;
+for(vi=0;vi<nvtx;vi++){
+bw.set(arr[vi*3],arr[vi*3+1],arr[vi*3+2]).applyMatrix4(toModel);
+mxx[vi]=bw.x; myy[vi]=bw.y; mzz[vi]=bw.z;
+}
+var tris=[];
+if(geo.index){ var ia=geo.index.array; for(var ti=0;ti+2<ia.length;ti+=3){ tris.push(ia[ti],ia[ti+1],ia[ti+2]); } }
+else{ for(var tj=0;tj+2<nvtx;tj+=3){ tris.push(tj,tj+1,tj+2); } }
+var par=new Int32Array(nvtx), pi;
+for(pi=0;pi<nvtx;pi++)par[pi]=pi;
+var findRoot=function(a){ while(par[a]!==a){ par[a]=par[par[a]]; a=par[a]; } return a; };
+var unite=function(a,b){ var ra=findRoot(a), rb=findRoot(b); if(ra!==rb)par[ra]=rb; };
+for(var fi=0;fi+2<tris.length;fi+=3){ unite(tris[fi],tris[fi+1]); unite(tris[fi+1],tris[fi+2]); }
+var compCen={}, compOff={}, ci2, root2, ccv;
+for(ci2=0;ci2<nvtx;ci2++){
+root2=findRoot(ci2);
+ccv=compCen[root2]||(compCen[root2]=[0,0,0]);
+ccv[0]+=mxx[ci2]; ccv[1]+=mzz[ci2]; ccv[2]++;
+}
+for(var ckey in compCen){
+ccv=compCen[ckey];
+var ccix=nearestCenter(ccv[0]/ccv[2],ccv[1]/ccv[2]);
+compOff[ckey]=ccix>=0?[(K-1)*centers[ccix][0],(K-1)*centers[ccix][1]]:[0,0];
+}
+for(vi=0;vi<nvtx;vi++){
+var off=compOff[findRoot(vi)];
+bn.set(mxx[vi]+off[0],myy[vi],mzz[vi]+off[1]).applyMatrix4(fromModel);
+arr[vi*3]=bn.x; arr[vi*3+1]=bn.y; arr[vi*3+2]=bn.z;
 }
 posA.needsUpdate=true;
 if(geo.computeBoundingSphere)geo.computeBoundingSphere();
@@ -2089,19 +2120,34 @@ function phaseLabel(t){ // 状態表示用の現在フェーズ名（止まっ�
   if(t<2.5)return 'まもなく開始'; if(t<8)return '雪'; return '周回';
 }
 // ---------- BGM（優しいオルゴール調・52秒前後・ループ可） ----------
-// スマホブラウザは自動再生不可のため、「ARをはじめる」タップを起点に再生する。
+// v72: ユーザー指定により、オープニングのコース選択画面から流す。曲は
+// 「きよしこの夜」（パブリックドメイン曲）の自前編曲・合成音源。
+// スマホブラウザは自動再生をブロックするため、まず自動再生を試み、
+// ブロックされた場合は「ARをはじめる」タップと、画面への最初のタップ
+// （どこでも）を起点に再生を始める。選択後もコース中そのまま流れ続ける。
 // ファイル未納品/読み込み失敗でも体験が止まらないよう全てガードする。
 var BGM_URL='./assets/bgm-christmas.mp3'; // v03: サイトルート基準
 var bgm=new Audio(); bgm.src=BGM_URL; bgm.loop=true; bgm.volume=0.35; bgm.preload='auto'; // 音量は控えめ
 var bgmOk=true;
+var bgmErrCount=0; // v72: 読み込み失敗の回数（1回だけ自動で読み直してから諦める）
 bgm.addEventListener('error',function(){
+  bgmErrCount++;
+  if(bgmErrCount===1){ // v72: 一時的な読み込み失敗かもしれないので、1回だけ読み直す
+    setTimeout(function(){ try{ bgm.load(); }catch(e){} },1500);
+    return;
+  }
   bgmOk=false; // 読めなければBGMなしで体験を継続し、ミュートボタンも隠す
   var b=document.getElementById('muteBtn'); if(b)b.style.display='none';
 });
 function startBgm(){
   if(!bgmOk)return;
-  try{ var p=bgm.play(); if(p&&p.catch)p.catch(function(){ /* 再生ブロック等は無視して体験を継続 */ }); }catch(e){}
+  if(!bgm.paused)return; // v72: 再生中なら何もしない（何度呼ばれても安全）
+  try{ var p=bgm.play(); if(p&&p.catch)p.catch(function(){ /* 再生ブロック時は無視し、次のタップで再試行する */ }); }catch(e){}
 }
+// v72: 自動再生がブロックされた場合の受け皿。画面のどこへのタップでも
+// （コース選択画面での最初のタップを含む）再生開始を試みる。
+document.addEventListener('pointerdown',function(){ startBgm(); });
+startBgm(); // v72: まず自動再生を試みる（ブロックされたらタップ起点に委ねる）
 document.getElementById('muteBtn').addEventListener('click',function(){
   bgm.muted=!bgm.muted;
   this.textContent=bgm.muted?'🔇 BGM':'🔊 BGM';
@@ -2112,6 +2158,7 @@ document.getElementById('startBtn').addEventListener('click',function(){
   // （ウォッチャー／animate のフォールバック）は一切進まない。
   document.getElementById('startOverlay').style.display='none';
   document.getElementById('choiceOverlay').style.display='flex';
+  startBgm(); // v72: コース選択画面が開くこのタップを起点にBGM開始（オープニングから流す）
 });
 // v33: コース選択 → 経験開始。選択タップもユーザー操作なので、BGM再生・
 // ジャイロ許可・カメラ許可フローは従来どおりこの起点で開始できる。
@@ -2129,7 +2176,7 @@ document.getElementById('choiceB').addEventListener('click',function(){ selectCo
 document.getElementById('choiceC').addEventListener('click',function(){ selectCourse('C'); });
 function beginExperience(){
   experienceStarted=true; expStartTime=performance.now();
-  startBgm(); // ユーザー操作を起点にBGM再生開始（ループ）
+  startBgm(); // v72: オープニングで開始済みならそのまま継続。未開始ならこのタップで開始（ループ）
   startXR8Run(); // カメラ許可フローはこのタップ起点で XR8.run が担う（H1）。エンジン未着なら到着後に開始
   // ジャイロ許可は開始ボタンのハンドラ内で直接取得する（拒否時はボタンから再試行できる）
   if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
