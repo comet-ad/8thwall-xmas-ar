@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v80（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v81（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -67,6 +67,9 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #frameSub.on{opacity:1}
 /* --- 写真ボタン（v11・修正6: フレーム出現＝録画終了後に、フレーム下辺の下へ出現させる） --- */
 #photoBtn{position:fixed;left:50%;bottom:3.2vh;transform:translateX(-50%);z-index:26;display:none;padding:13px 24px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:16px;box-shadow:0 2px 12px rgba(0,0,0,.55)}
+/* --- 内カメラ（自分撮り）切替（v81）: 前面カメラ映像はフレーム背面に敷き、切替ボタンは写真ボタンと並べて出す --- */
+#frontCam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:5;display:none;transform:scaleX(-1);background:#000}
+#camSwitchBtn{position:fixed;right:14px;bottom:3.2vh;z-index:26;display:none;width:54px;height:54px;padding:0;border:0;border-radius:50%;background:rgba(20,40,90,.92);color:#fff;font-size:24px;line-height:54px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.55)}
 /* --- 中央サンタ（v12・修正4）: 写真保存後に画面中央へ出す背景透過キャラクター画。CGではなく画面固定オーバーレイで確実に出現させる。コンテナは正方形で、キャラクター本体は画面の縦横とも70%以内に収まる --- */
 #santaOverlay{position:fixed;left:50%;top:50%;width:min(80vw,48vh);aspect-ratio:1/1;transform:translate(-50%,-50%);z-index:28;display:none;pointer-events:none}
 #santaOverlay.on{animation:santaIn .7s ease forwards}
@@ -141,6 +144,8 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <div id="santaBoxTap"></div>
 </div>
 <button id="photoBtn">📷 写真を撮る</button>
+<video id="frontCam" autoplay playsinline muted></video>
+<button id="camSwitchBtn" aria-label="内カメラと外カメラを切り替える" title="カメラ切替">🔄</button>
 <div id="holdBtns"><button id="replayBtn">もう一度見る</button></div>
 <div id="toast">ホームボタンと音量ボタンで撮影できます</div>
 <!-- 開始画面（design-spec.md §5.1 の確定文案） -->
@@ -3139,6 +3144,7 @@ function showPhotoFrame(){
 }
 function hidePhotoFrame(){
   frameShown=false; frameActive=false; frameParts=[]; frameGather=[]; frameBurst=[]; frameAnimDone=false; frameSnowSeq=false;
+  stopFrontCam(); // v81: 仕切り直し（もう一度見る）では外カメラへ戻す
   photoFrameEl.style.display='none';
   if(frameTitleEl)frameTitleEl.classList.remove('on');
   if(frameSubEl)frameSubEl.classList.remove('on');
@@ -3400,6 +3406,7 @@ function normalizeShotData(r){ // v13: 撮影結果を data URL へ正規化す�
   return null;
 }
 function captureCompositeBase(){ // カメラ映像＋AR合成のベース画像（dataURL）を Promise で返す
+  if(camMode==='front')return captureFrontStill(); // v81: 内カメラ時は前面映像から静止画を得る（XR合成は使わない）
   if(xrRunning){
     if(window.XR8&&window.XR8.CanvasScreenshot&&window.XR8.CanvasScreenshot.takeScreenshot){
       try{
@@ -3524,8 +3531,99 @@ function captureWithTimeout(){ // v11（修正7）: 撮影取得が返ってこ�
     new Promise(function(res){ setTimeout(function(){ res(null); },6000); })
   ]);
 }
+// ---------- 内／外カメラ切替（v81） ----------
+// フォトフレームは画面固定オーバーレイのため、前面カメラでも同じ枠で
+// 自分撮りができる。実機では外・内カメラを同時に開けないため、切替時は
+// XR8.pause() で背面カメラを解放してから前面を開き、戻すときは前面を
+// 止めてから XR8.resume() で復帰させる（シーンは pause 中も保持される）。
+// 保存画像はプレビューと同じ左右反転（自分撮りの一般的な写り）とし、
+// フレームは撮影後に正像のまま重ねる。
+var camMode='back'; // 'back'（XRの外カメラ） | 'front'（内カメラ）
+var frontStream=null, camSwitchBusy=false, camReqId=0, xrPausedForFront=false, resumeDeferred=false;
+var frontVideoEl=document.getElementById('frontCam');
+var camSwitchBtnEl=document.getElementById('camSwitchBtn');
+function pauseXRForFront(){
+  if(!xrRunning||xrPausedForFront)return;
+  try{ if(window.XR8&&window.XR8.pause){ window.XR8.pause(); xrPausedForFront=true; } }catch(e){}
+}
+function resumeXRFromFront(){
+  if(!xrPausedForFront||resumeDeferred)return; xrPausedForFront=false;
+  try{ if(window.XR8&&window.XR8.resume)window.XR8.resume(); }catch(e){}
+}
+function stopFrontCam(){
+  camReqId++; // 進行中の取得要求を無効化する（後から届いたストリームが画面に残らないように）
+  camSwitchBusy=false;
+  if(frontStream){ try{ frontStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} frontStream=null; }
+  if(frontVideoEl){ try{ frontVideoEl.srcObject=null; }catch(e){} frontVideoEl.style.display='none'; }
+  camMode='back'; resumeXRFromFront();
+}
+function captureFrontStill(){ // 前面映像の静止画。プレビューと同じ左右反転・画面比 cover で切り出す
+  function shot(){
+    var v=frontVideoEl;
+    if(!v||v.readyState<2||!v.videoWidth)return null;
+    var sa=window.innerWidth/Math.max(1,window.innerHeight);
+    var ow,oh; if(sa>=1){ ow=1280; oh=Math.round(1280/sa); } else { oh=1280; ow=Math.round(1280*sa); }
+    var cv=document.createElement('canvas'); cv.width=ow; cv.height=oh;
+    var cx=cv.getContext('2d');
+    var va=v.videoWidth/v.videoHeight, ta=ow/oh, sw,sh,sx,sy;
+    if(va>ta){ sh=v.videoHeight; sw=sh*ta; sx=(v.videoWidth-sw)/2; sy=0; }
+    else { sw=v.videoWidth; sh=sw/ta; sx=0; sy=(v.videoHeight-sh)/2; }
+    cx.translate(ow,0); cx.scale(-1,1); // プレビュー表示（scaleX(-1)）と写りを一致させる
+    cx.drawImage(v,sx,sy,sw,sh,0,0,ow,oh);
+    return cv.toDataURL('image/jpeg',0.92);
+  }
+  return new Promise(function(res){ // 切替直後で映像がまだ来ていない場合は最大約1.2秒だけ待つ
+    var t0=performance.now();
+    (function attempt(){
+      var r=null; try{ r=shot(); }catch(e){}
+      if(r||performance.now()-t0>1200){ res(r); return; }
+      setTimeout(attempt,120);
+    })();
+  });
+}
+if(camSwitchBtnEl)camSwitchBtnEl.addEventListener('click',function(){
+  if(camSwitchBusy||photoBusy)return; // 撮影中の切替は、撮影対象と実際の映像が食い違うため受け付けない
+  if(camMode==='front'){ stopFrontCam(); showPhotoNotice('外カメラに戻しました',2500); return; }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ showPhotoNotice('この端末では内カメラへの切替に対応していません',4000); return; }
+  camSwitchBusy=true;
+  var reqId=++camReqId;
+  pauseXRForFront(); // 先に背面カメラを解放する（外・内の同時オープンは実機で不可）
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(stream){
+    if(reqId!==camReqId){ // 古い要求の後処理は共有状態に触れず、自分のストリームを止めるだけにする
+      try{ stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+      return;
+    }
+    if(!frameShown||document.hidden){ // 仕切り直し・背景化が入った場合は開かずに破棄し、現行の状態側で復帰させる
+      try{ stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+      if(document.hidden)resumeDeferred=true; // 背景で取得が完了した場合はXR復帰を visible まで遅らせる
+      camSwitchBusy=false; stopFrontCam(); return;
+    }
+    frontStream=stream; frontVideoEl.srcObject=stream;
+    frontVideoEl.style.display='block'; // iOSでは表示状態にしてからでないと再生が始まらない場合がある
+    var p=frontVideoEl.play();
+    function ok(){ if(reqId!==camReqId)return; camMode='front'; camSwitchBusy=false; showPhotoNotice('内カメラ（自分撮り）に切り替えました',2500); }
+    if(p&&p.then)p.then(ok).catch(function(){
+      if(reqId!==camReqId){ try{ stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} return; }
+      camSwitchBusy=false; stopFrontCam(); showPhotoNotice('内カメラを使用できませんでした',4000);
+    });
+    else ok();
+  }).catch(function(err){
+    if(reqId!==camReqId)return; // 古い要求の失敗は現行の状態に触れない
+    stopFrontCam(); // 例外時も停止処理を通し、前面ストリームが開いたままXRが再開しないようにする
+    if(err&&err.name==='NotAllowedError')showPhotoNotice('カメラの許可が必要です。ブラウザの設定で許可してください',5000);
+    else if(err&&err.name==='NotReadableError')showPhotoNotice('この端末ではカメラを切り替えできませんでした',5000);
+    else showPhotoNotice('内カメラを使用できませんでした',4000);
+  });
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){ if(camMode==='front'||camSwitchBusy){ resumeDeferred=true; stopFrontCam(); } } // 背景ではカメラ取得ができないため、XR復帰は visible に戻ってから行う
+  else if(resumeDeferred){ resumeDeferred=false; resumeXRFromFront(); }
+});
+window.addEventListener('pagehide',function(){ if(frontStream){ try{ frontStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} frontStream=null; } });
+window.addEventListener('pageshow',function(e){ if(e.persisted)stopFrontCam(); }); // bfcache 復帰時は状態を外カメラへリセットする
 photoBtnEl.addEventListener('click',function(){
-  if(photoBusy)return; photoBusy=true; setPhotoBtnBusy(true); photoPhase='撮影中';
+  if(photoBusy||camSwitchBusy)return; // カメラ切替中は、停止中のXRや未確定の映像で撮影しない
+  photoBusy=true; setPhotoBtnBusy(true); photoPhase='撮影中';
   showPhotoNotice('📷 撮影しています…',2500); // v13: タップ直後に反応を見せる
   captureWithTimeout().then(function(dataUrl){
     if(!dataUrl){ photoFlowFailed(); return null; }
@@ -3569,6 +3667,7 @@ var santaImgEl=document.getElementById('santaImg');
 santaImgEl.addEventListener('load',function(){ applySantaBoxRect(); }); // 実寸が分かった時点でタップ矩形を正す
 document.getElementById('santaBoxTap').addEventListener('click',function(){ openNagasakiHP(); }); // BOXタップで公式LINEへ（v80で変更）
 function startPhotoSanta(){
+  stopFrontCam(); // v81: サンタ表示中は切替ボタンを出さないため、ここで外カメラへ戻しておく
   if(!santaImgEl.getAttribute('src')){ santaImgEl.src=ASSET_BASE+courseConfig().santaImg; applySantaBoxRect(); } // v34: 万一未設定ならコースのサンタを設定してから出す
   photoSantaActive=true; photoSantaT0=performance.now(); photoPhase='中央サンタ表示中'; // v11（修正7）: 段階を状態表示で追えるようにする
   boxTappable=true;
@@ -3877,6 +3976,7 @@ updateMasthead(time); // 題字演出は空ARタイムラインと独立に更�
 updatePhotoSanta(now,time); // v10（追加指示）: 写真保存後の中央サンタ＋BOX
 updatePhotoFrame(now); // v10（変更2）: フォトフレームの光の粒アニメーション
 photoBtnEl.style.display=(frameShown&&frameAnimDone&&!photoSantaActive)?'block':'none'; // v11（修正6）: 写真ボタンはフォトフレーム出現後に、フレーム下辺の下へ出現させる／v14: 出現アニメーション（集光→七色の玉→白フラッシュ→フレーム）完了後に出現させる／v31: 流れは「集光→玉（見せ場）→爆発→ホワイトアウト→ホワイトイン」／v15（追加指示）: 中央サンタ表示中は写真ボタンを出さない
+if(camSwitchBtnEl)camSwitchBtnEl.style.display=photoBtnEl.style.display; // v81: カメラ切替ボタンも写真ボタンと同じ条件で出し分ける
 // v08（修正5）: 空タイムラインの開始で自動で動画撮影を始め、終了で止める
 // v12（修正1）: 自動録画は一旦中止中のため開始しない（停止側は録画が始まっていなければ無害）
 if(!VIDEO_SUSPENDED&&skyLocked&&start&&!recStartedForRun){ recStartedForRun=true; startVideoRecording(); }
