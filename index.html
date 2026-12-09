@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v89（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v90（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -19,7 +19,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #ui h1{font-size:18px;margin:0 0 4px} #ui p{font-size:12px;margin:2px 0;opacity:.9}
 /* v87: 誘導文は画面の上1/4に「ザブトン」パネルで大きく表示する（フォトフレームと馴染む配色、コース別テーマ）。
    文が空のときはパネル自体を隠す（.show の付け外しは描画ループ側）。promptCenter は互換のため残すが配置は変えない */
-#phase{position:fixed;top:10px;left:10px;right:10px;height:25vh;z-index:26;margin:0;padding:16px 20px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:20px;font-family:'Kaisei Decol','Hiragino Mincho ProN','Yu Mincho',serif;font-weight:700;font-size:clamp(24px,min(7.2vw,10vh),44px);line-height:1.55;letter-spacing:.03em;color:#fff8ec;text-shadow:0 2px 6px rgba(0,0,0,.45);background:linear-gradient(160deg,rgba(18,52,34,.93),rgba(10,32,20,.93));border:2px solid rgba(242,193,78,.85);box-shadow:0 6px 24px rgba(0,0,0,.45),inset 0 0 0 4px rgba(255,255,255,.06);opacity:0;transition:opacity .45s ease;pointer-events:none}
+#phase{position:fixed;top:10px;left:10px;right:10px;height:25vh;z-index:26;margin:0;padding:16px 20px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:20px;font-family:'Kaisei Decol','Hiragino Mincho ProN','Yu Mincho',serif;font-weight:700;font-size:clamp(24px,min(7.2vw,10vh),44px);line-height:1.55;letter-spacing:.03em;color:#fff8ec;text-shadow:0 2px 6px rgba(0,0,0,.45);background:linear-gradient(160deg,rgba(18,52,34,.93),rgba(10,32,20,.93));border:2px solid rgba(242,193,78,.85);box-shadow:0 6px 24px rgba(0,0,0,.45),inset 0 0 0 4px rgba(255,255,255,.06);opacity:0;transition:opacity .45s ease;pointer-events:none;overflow:hidden}
 #phase.show{opacity:1}
 body.exp #ui h1,body.exp #status{display:none}
 #phase.themeA{background:linear-gradient(160deg,rgba(122,32,64,.93),rgba(84,20,44,.93));border-color:rgba(255,183,213,.9)}
@@ -75,7 +75,7 @@ body.exp #ui h1,body.exp #status{display:none}
 #photoBtn{position:fixed;left:50%;bottom:3.2vh;transform:translateX(-50%);z-index:26;display:none;padding:13px 24px;border:0;border-radius:999px;background:#c1272d;color:#fff;font-size:16px;box-shadow:0 2px 12px rgba(0,0,0,.55)}
 /* --- 内カメラ（自分撮り）切替（v81）: 前面カメラ映像はフレーム背面に敷き、切替ボタンは写真ボタンと並べて出す --- */
 #frontCam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:5;display:none;transform:scaleX(-1);background:#000}
-#camSwitchBtn{position:fixed;right:14px;bottom:3.2vh;z-index:26;display:none;width:54px;height:54px;padding:0;border:0;border-radius:50%;background:rgba(20,40,90,.92);color:#fff;font-size:24px;line-height:54px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.55)}
+#camSwitchBtn{position:fixed;right:14px;bottom:3.2vh;z-index:26;display:none;width:76px;height:76px;padding:0;border:0;border-radius:50%;background:rgba(20,40,90,.92);color:#fff;font-size:36px;line-height:76px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.55)}
 /* --- 中央サンタ（v12・修正4）: 写真保存後に画面中央へ出す背景透過キャラクター画。CGではなく画面固定オーバーレイで確実に出現させる。コンテナは正方形で、キャラクター本体は画面の縦横とも70%以内に収まる --- */
 #santaOverlay{position:fixed;left:50%;top:50%;width:min(80vw,48vh);aspect-ratio:1/1;transform:translate(-50%,-50%);z-index:28;display:none;pointer-events:none}
 #santaOverlay.on{animation:santaIn .7s ease forwards}
@@ -443,6 +443,14 @@ function registerXR8Modules(){
     if(xrStartRequested)startXR8Run();
   }catch(e){ isXR8=false; /* エンジンが使えなくてもプレビューは継続 */ }
 }
+function fitGuideText(){ // v90: ザブトンの枠内に収まる最大の文字サイズへ自動調整する（はみ出し禁止）
+  var el=phaseEl; if(!el||!el.textContent)return;
+  var f=Math.min(el.clientWidth*0.115,el.clientHeight*0.36,76);
+  el.style.fontSize=f+'px';
+  var guard=0;
+  while((el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)&&f>20&&guard<50){ f-=2; el.style.fontSize=f+'px'; guard++; }
+}
+window.addEventListener('resize',function(){ phaseEl._fitText=null; }); // v90: 画面回転・リサイズ時は再フィット
 function showXrNotice(msg,ms){ // ガイド文（#phase）を一定時間だけ上書きする（v05）
   xrNoticeText=msg; xrNoticeUntil=performance.now()+(ms||8000);
 }
@@ -4052,7 +4060,8 @@ var guideA=(selectedCourse==='A'&&_effAnim==='orbit'&&skyLocked); // v84: Aコ�
 var guideC=(_effAnim==='snowjewel'&&skyLocked); // v86: Cコース誘導文（ユーザー確定文）
 phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : (selectedCourse==='B'&&!skyLocked)?'長崎新聞の題字にカメラを向けてみてください。' : !skyLocked?'スマホを空に向けてください': (selectedCourse==='B'&&!mastheadGlbDetected)?'長崎新聞の題字にカメラを向けてみてください。': (selectedCourse==='B'&&mastheadGuideT>=2.6&&mastheadGuideT<12)?'たくさんのプレゼントが飛び出してきました。': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':(guideA?'サンタは見つかりましたか？光の帯から何か出てきました。':'✨ 光が集まっています…')): t<1.2?(guideC?'スマホから、サンタの国の様子がのぞけるよ。あたりを見回してみましょう':(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':'そのまま お待ちください…')): t<4?(guideC?'スマホから、サンタの国の様子がのぞけるよ。あたりを見回してみましょう':(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':'')): t<7.5?(_effAnim==='snowjewel'?(t<5?'スマホから、サンタの国の様子がのぞけるよ。あたりを見回してみましょう':'トナカイはクリスマスの準備をしています'):(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':'まもなく サンタがやってきます')):(_effAnim==='snowjewel'?(t<25?'トナカイはクリスマスの準備をしています':t<60.7?'遠くからサンタがやってきました。あたりを見回してみましょう':t<62.2?'⭐ すべての木のてっぺんに星が灯りました':'👋 サンタとトナカイが手を振っています'):(guideA&&t<20?'サンタがこちらに来ています。スマホの中からサンタを探してみてください。':'')); // v47: Cコースの案内文を新時間軸（飾り付け→サンタ出現→遠方周回→接近→全木の星→手振り）に合わせて更新（A・Bの文案は無変更）／v78: サンタ速度改修版の時間軸に合わせて境界を再計算（遠方周回〜18.7秒／接近〜60.7秒／全木の星〜62.2秒）／v40: Bの案内文を新聞（紙面）前提の文案「長崎新聞（紙面）の題字をカメラに映してください」へ更新
 phaseEl.classList.toggle('promptCenter',!skyLocked);
-phaseEl.classList.toggle('show',!!phaseEl.textContent); // v87: 誘導文がある時だけザブトンを表示
+phaseEl.classList.toggle('show',!!phaseEl.textContent&&!frameShown); // v90: 誘導文があり、かつフォトフレーム出現前だけザブトンを表示（フレーム出現後は案内不要）
+if(phaseEl._fitText!==phaseEl.textContent){ phaseEl._fitText=phaseEl.textContent; fitGuideText(); } // v90: 文が変わったら文字サイズを枠に合わせて自動調整
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
 var videoStateTxt=VIDEO_SUSPENDED?'動画：中止中':({recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''); // v11（修正1）／v12（修正1）: 中止中はその旨を明示する
 var statusTxt='状態：'+(xrRunning?'ARモード':'プレビュー')+'／'+(segActive?('空 '+Math.round(skyRatio*100)+'%'):(skyLocked?'空ロック中':'空を探しています'))+'／'+(selectedCourse==='B'?('題字GLB：'+mastheadGlbState+(mastheadTracked?'／検出中':'')):(MASTHEAD_SUSPENDED?'題字：中止中':(mastheadTracked?'題字を検出':(mState==='run'?'題字デモ再生中':'題字を探しています'))))+'／場面：'+phaseLabel(t)+(videoStateTxt?('／動画：'+videoStateTxt):'')+(photoPhase?('／写真：'+photoPhase):''); // v07: 現在フェーズも表示する／v10: 題字中止中はその旨を表示／v11: 動画・写真の状態も追えるようにする
