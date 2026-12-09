@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v83（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v84（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -4034,7 +4034,8 @@ if(recStartedForRun&&!recStopDone&&t>=TIMELINE){ recStopDone=true; stopVideoReco
 // v18（修正2・修正3）: 開始前の案内は「スマホを空に向けてください」に統一し
 // （「真上の」「屋外で」は廃止）、画面中央へ大きく出す。開始（空ロック）と
 // 同時に中央表示を外して以降の文案へ切り替える＝案内文は開始とともに消える。
-phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : (selectedCourse==='B'&&!skyLocked)?'長崎新聞（紙面）の題字をカメラに映してください' : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':'✨ 光が集まっています…'): t<1.2?'そのまま お待ちください…': t<4?'': t<7.5?(_effAnim==='snowjewel'?(t<6.5?'✨ トナカイたちが木に飾りを付けています':'🎅 遠くの空にサンタが現れました'):'まもなく サンタがやってきます'):(_effAnim==='snowjewel'?(t<18.7?'🛷 サンタが遠くを大きく回っています':t<60.7?'🎅 サンタが光の帯を引いて近づいてきます':t<62.2?'⭐ すべての木のてっぺんに星が灯りました':'👋 サンタとトナカイが手を振っています'):''); // v47: Cコースの案内文を新時間軸（飾り付け→サンタ出現→遠方周回→接近→全木の星→手振り）に合わせて更新（A・Bの文案は無変更）／v78: サンタ速度改修版の時間軸に合わせて境界を再計算（遠方周回〜18.7秒／接近〜60.7秒／全木の星〜62.2秒）／v40: Bの案内文を新聞（紙面）前提の文案「長崎新聞（紙面）の題字をカメラに映してください」へ更新
+var guideA=(selectedCourse==='A'&&_effAnim==='orbit'&&skyLocked); // v84: Aコース誘導文（ユーザー確定文）
+phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : (selectedCourse==='B'&&!skyLocked)?'長崎新聞（紙面）の題字をカメラに映してください' : !skyLocked?'スマホを空に向けてください': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':(guideA?'サンタは見つかりましたか？光の帯から何か出てきました。':'✨ 光が集まっています…')): t<1.2?(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':'そのまま お待ちください…'): t<4?(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':''): t<7.5?(_effAnim==='snowjewel'?(t<6.5?'✨ トナカイたちが木に飾りを付けています':'🎅 遠くの空にサンタが現れました'):(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':'まもなく サンタがやってきます')):(_effAnim==='snowjewel'?(t<18.7?'🛷 サンタが遠くを大きく回っています':t<60.7?'🎅 サンタが光の帯を引いて近づいてきます':t<62.2?'⭐ すべての木のてっぺんに星が灯りました':'👋 サンタとトナカイが手を振っています'):(guideA&&t<20?'サンタがこちらに来ています。スマホの中からサンタを探してみてください。':'')); // v47: Cコースの案内文を新時間軸（飾り付け→サンタ出現→遠方周回→接近→全木の星→手振り）に合わせて更新（A・Bの文案は無変更）／v78: サンタ速度改修版の時間軸に合わせて境界を再計算（遠方周回〜18.7秒／接近〜60.7秒／全木の星〜62.2秒）／v40: Bの案内文を新聞（紙面）前提の文案「長崎新聞（紙面）の題字をカメラに映してください」へ更新
 phaseEl.classList.toggle('promptCenter',!skyLocked);
 // 状態表示（v06・修正2）: モード／空／題字の現在状態を小さく出す
 var videoStateTxt=VIDEO_SUSPENDED?'動画：中止中':({recording:'録画中',processing:'動画変換中',ready:'動画保存できます',failed:'動画取得失敗'}[videoState]||''); // v11（修正1）／v12（修正1）: 中止中はその旨を明示する
