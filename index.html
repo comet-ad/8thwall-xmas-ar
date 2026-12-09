@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v88（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v89（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -1734,12 +1734,16 @@ this.style.display='none';
 // → プレゼントBOXを差し出す → BOXタップで公式LINEへ（v80で変更）。
 // ============================================================
 var NAGASAKI_HP_URL='https://line.me/R/ti/p/%40946wsuos'; // v80: 最終遷移先を長崎新聞HPから公式LINEへ変更
+function lineChatUrl(){ // v89: LINEへ移動したら必ず一言送ってもらうため、体験メッセージが入力済みのチャット画面を開く（oaMessage形式）
+  var msg='空にメリークリスマス（'+(selectedCourse||'')+'コース）を体験しました🎄';
+  return 'https://line.me/R/oaMessage/%40946wsuos/?'+encodeURIComponent(msg);
+}
 function openNagasakiHP(){ // v11（修正7）: HP遷移の共通経路。pointerdown のレイキャストと pointerup の中央タップが重なっても二重に開かないよう、短時間の重複を抑える
   var n=performance.now();
   if(openNagasakiHP._last&&n-openNagasakiHP._last<900)return;
   openNagasakiHP._last=n;
   trackEvent('line', selectedCourse); // v83: LINEへの移動をコース付きで集計
-  window.open(NAGASAKI_HP_URL,'_blank','noopener,noreferrer'); // v17: 遷移先に window.opener を渡さない
+  window.open(lineChatUrl(),'_blank','noopener,noreferrer'); // v89: 友だち追加のみのリンクから、メッセージ入力済みチャットへ変更
 }
 // ---------- 題字アニメーション中止中（v10・ユーザー指示） ----------
 // 今回のアニメーション変更に合わせ、題字からサンタが飛び出すアニメーションは
