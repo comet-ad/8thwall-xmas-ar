@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v81（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v82（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -154,6 +154,7 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 <p>スマホを空に向けると、雪と光のクリスマスが始まります</p>
 <button id="startBtn">ARをはじめる</button>
 <small>カメラの使用を許可してください。周囲の安全を確認してから遊んでください。</small>
+<small>アクセス集計のため、起動回数とおおよその位置（市区町村程度）を記録します。</small>
 </div>
 <!-- コース選択（v33）: 「ARをはじめる」の後、A／B／C のいずれかを選ぶまで経験は開始しない。アニメーションとフォトフレームは選択値で分岐する（現時点では全コースに既存の内容を割り当てたプレースホルダー） -->
 <div id="choiceOverlay">
@@ -301,6 +302,7 @@ function appScenePipelineModule(){
       // v05: onStart 到着を記録する。ウォッチドッグ発動後に遅れて到着した場合は、
       // プレビュー復帰を取り消して XR 描画へ再合流する（onStart が真実の基準）。
       xrStarted=true;
+      if(!analyticsLaunched){ analyticsLaunched=true; trackEvent('launch'); maybeTrackLocation(); } // v82: AR起動を集計（初回のみ）
       if(xrWatchdogTimer){ clearTimeout(xrWatchdogTimer); xrWatchdogTimer=null; }
       if(!xrRunning){ xrRunning=true; xrNoticeText=''; xrNoticeUntil=0; }
       try{
@@ -1042,6 +1044,7 @@ function startSnowJewel(){ // 足元へアンカーして頭から1回再生す�
   snowJewelAction.play();
   snowJewelState='playing';
   snowJewelRunStarted=true; snowJewelFrameFired=false; snowJewelFinishAt=0;
+  trackEvent('course','C'); // v82: Cコース稼働を集計（再生開始が確定した地点で送る）
   return true;
 }
 function resetSnowJewelRun(){ // 「もう一度見る」用: 次の animate で GLB を頭から再生し直す（A・Bでは無条件に無害）
@@ -1106,6 +1109,7 @@ function startSkyOrbit(){
   skyOrbitState='playing';
   skyOrbitStarted=true;
   skyOrbitFrameFired=false;
+  trackEvent('course','A'); // v82: Aコース稼働を集計（再生開始が確定した地点で送る）
 }
 function resetSkyOrbitRun(){ skyOrbitStarted=false; skyOrbitFrameFired=false; if(skyOrbitAction){ try{ skyOrbitAction.stop(); }catch(e){} } if(skyOrbitState==='playing')skyOrbitState='ready'; }
 
@@ -1440,6 +1444,7 @@ function startMastheadGlb(){
   mastheadGlbStarted=true;
   mastheadGlbFrameFired=false;
   if(!skyLocked){ skyLocked=true; start=performance.now(); }
+  trackEvent('course','B'); // v82: Bコース稼働を集計（再生開始が確定した地点で送る）
   return true;
 }
 function resetMastheadGlbRun(){ mastheadGlbStarted=false; mastheadGlbFrameFired=false; mastheadPreviewSec=0; if(mastheadGlbAction){ try{ mastheadGlbAction.stop(); }catch(e){} } if(mastheadGlbState==='playing')mastheadGlbState='ready'; }
@@ -1726,6 +1731,7 @@ function openNagasakiHP(){ // v11（修正7）: HP遷移の共通経路。pointe
   var n=performance.now();
   if(openNagasakiHP._last&&n-openNagasakiHP._last<900)return;
   openNagasakiHP._last=n;
+  trackEvent('line'); // v82: LINEへの移動を集計
   window.open(NAGASAKI_HP_URL,'_blank','noopener,noreferrer'); // v17: 遷移先に window.opener を渡さない
 }
 // ---------- 題字アニメーション中止中（v10・ユーザー指示） ----------
@@ -3123,7 +3129,7 @@ var FRAME_ANIM={gather:1.15, ball:4.65, burst:4.90, peak:5.20, end:6.10};
 var frameAnimDone=false, frameGather=[], frameBurst=[];
 function showPhotoFrame(){
   if(frameShown)return;
-  frameShown=true; frameActive=true; frameStartMs=performance.now();
+  frameShown=true; frameActive=true; frameStartMs=performance.now(); trackEvent('frame'); trackLocation(); // v82: フレーム出現を集計／位置は体験の区切りで1度だけ依頼する
   frameAnimDone=false; frameSnowSeq=false;
   sizeFrameCanvas();
   var w=frameCanvasEl.width, h=frameCanvasEl.height, targets=frameBandTargets(w,h);
@@ -3151,7 +3157,7 @@ function hidePhotoFrame(){
 }
 function showSnowFrame(){ // v42: Cコース専用。GLBアニメーション終了時点で呼ぶ。Canvas の集光・ボール演出は使わず、短いホワイトアウト→ホワイトインでフレーム（03_snow_jewel.png）を出す
   if(frameShown)return;
-  frameShown=true; frameActive=true; frameStartMs=performance.now();
+  frameShown=true; frameActive=true; frameStartMs=performance.now(); trackEvent('frame'); trackLocation(); // v82: フレーム出現を集計／位置は体験の区切りで1度だけ依頼する
   frameAnimDone=false; frameSnowSeq=true;
   sizeFrameCanvas();
   if(frameTitleEl)frameTitleEl.classList.remove('on'); // 画像フレームでは DOM タイトルは出さない（通常経路と同じ扱い）
@@ -3160,7 +3166,7 @@ function showSnowFrame(){ // v42: Cコース専用。GLBアニメーション終
 }
 function showQuickFrame(){ // v38: Bコース用。GLB終了後に短いホワイトアウト→ホワイトインでフレームを出す（Cコースの showSnowFrame と同じ遷移）
   if(frameShown)return;
-  frameShown=true; frameActive=true; frameStartMs=performance.now();
+  frameShown=true; frameActive=true; frameStartMs=performance.now(); trackEvent('frame'); trackLocation(); // v82: フレーム出現を集計／位置は体験の区切りで1度だけ依頼する
   frameAnimDone=false; frameSnowSeq=true;
   sizeFrameCanvas();
   if(frameTitleEl)frameTitleEl.classList.remove('on');
@@ -3621,6 +3627,38 @@ document.addEventListener('visibilitychange',function(){
 });
 window.addEventListener('pagehide',function(){ if(frontStream){ try{ frontStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} frontStream=null; } });
 window.addEventListener('pageshow',function(e){ if(e.persisted)stopFrontCam(); }); // bfcache 復帰時は状態を外カメラへリセットする
+// ---------- アクセス集計（v82） ----------
+// 集計サーバーへイベントを送る。送信失敗は体験に影響させない（常に握りつぶす）。
+// 位置はブラウザの許可が得られた場合のみ、サーバー側で約1km単位に丸めて記録する。
+var ANALYTICS_URL='https://xmas.comet.works/api/collect.php';
+var analyticsSession='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+var analyticsLaunched=false;
+function trackEvent(type,course){
+  try{
+    var body=JSON.stringify({t:type,c:course||'',s:analyticsSession,env:location.hostname});
+    fetch(ANALYTICS_URL,{method:'POST',body:body,headers:{'Content-Type':'text/plain'},keepalive:true}).catch(function(){});
+  }catch(e){}
+}
+var locationRequested=false;
+function trackLocation(){
+  if(locationRequested)return; locationRequested=true;
+  if(!navigator.geolocation)return;
+  try{
+    navigator.geolocation.getCurrentPosition(function(pos){
+      try{
+        var body=JSON.stringify({t:'loc',s:analyticsSession,env:location.hostname,lat:pos.coords.latitude,lng:pos.coords.longitude});
+        fetch(ANALYTICS_URL,{method:'POST',body:body,headers:{'Content-Type':'text/plain'},keepalive:true}).catch(function(){});
+      }catch(e){}
+    },function(){},{enableHighAccuracy:false,timeout:6000,maximumAge:600000});
+  }catch(e){}
+}
+function maybeTrackLocation(){
+  // 起動直後に位置の許可ダイアログを出さないため、許可済みの場合だけ即取得する。
+  // 未決定の場合は、フレーム表示時（体験の区切り）に trackLocation が1度だけ依頼する。
+  if(navigator.permissions&&navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(function(st){ if(st.state==='granted')trackLocation(); }).catch(function(){});
+  }
+}
 photoBtnEl.addEventListener('click',function(){
   if(photoBusy||camSwitchBusy)return; // カメラ切替中は、停止中のXRや未確定の映像で撮影しない
   photoBusy=true; setPhotoBtnBusy(true); photoPhase='撮影中';
