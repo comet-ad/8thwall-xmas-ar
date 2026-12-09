@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v93（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v94（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -450,6 +450,7 @@ function updateGuidePanel(){ // v92: 案内文とザブトン表示の単一の�
   phaseEl.textContent = (xrNoticeText&&now<xrNoticeUntil)?xrNoticeText : (selectedCourse==='B'&&!skyLocked)?'長崎新聞の題字にカメラを向けてみてください。' : !skyLocked?'スマホを空に向けてください': (selectedCourse==='B'&&!mastheadGlbDetected)?'長崎新聞の題字にカメラを向けてみてください。': (selectedCourse==='B'&&mastheadGuideT>=2.6&&mastheadGuideT<12)?'たくさんのプレゼントが飛び出してきました。': frameShown?(frameAnimDone?'📸 フレームが出ました。下の写真ボタンで撮影できます':(guideA?'サンタは見つかりましたか？光の帯から何か出てきました。':'✨ 光が集まっています…')): t<1.2?(guideC?'スマホから、サンタの国の様子がのぞけるよ。あたりを見回してみましょう':(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':'そのまま お待ちください…')): t<4?(guideC?'スマホから、サンタの国の様子がのぞけるよ。あたりを見回してみましょう':(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':'')): t<7.5?(_effAnim==='snowjewel'?(t<5?'スマホから、サンタの国の様子がのぞけるよ。あたりを見回してみましょう':'トナカイはクリスマスの準備をしています'):(guideA?'スマホの中から、周りを見渡してみましょう。雪が降ってきました。':'まもなく サンタがやってきます')):(_effAnim==='snowjewel'?(t<25?'トナカイはクリスマスの準備をしています':t<60.7?'遠くからサンタがやってきました。あたりを見回してみましょう':t<62.2?'⭐ すべての木のてっぺんに星が灯りました':'👋 サンタとトナカイが手を振っています'):(guideA&&t<20?'サンタがこちらに来ています。スマホの中からサンタを探してみてください。':(guideA?'カメラでサンタを追ってください':''))); // v47: Cコースの案内文を新時間軸（飾り付け→サンタ出現→遠方周回→接近→全木の星→手振り）に合わせて更新（A・Bの文案は無変更）／v78: サンタ速度改修版の時間軸に合わせて境界を再計算（遠方周回〜18.7秒／接近〜60.7秒／全木の星〜62.2秒）／v40: Bの案内文を新聞（紙面）前提の文案「長崎新聞（紙面）の題字をカメラに映してください」へ更新
   phaseEl.classList.toggle('promptCenter',!skyLocked);
   phaseEl.classList.toggle('show',!!phaseEl.textContent&&!frameShown); // v90: 誘導文があり、かつフォトフレーム出現前だけザブトンを表示（フレーム出現後は案内不要）
+  phaseEl.style.setProperty('display',(!!phaseEl.textContent&&!frameShown)?'flex':'none','important'); // v94: 表示条件をインラインにも反映し、端末側の表示不整合でも確実に切り替える
   if(phaseEl._fitText!==phaseEl.textContent){ phaseEl._fitText=phaseEl.textContent; fitGuideText(); } // v90: 文が変わったら文字サイズを枠に合わせて自動調整
 }
 function fitGuideText(){ // v90: ザブトンの枠内に収まる最大の文字サイズへ自動調整する（はみ出し禁止）
@@ -3166,7 +3167,7 @@ var frameAnimDone=false, frameGather=[], frameBurst=[];
 function showPhotoFrame(){
   if(frameShown)return;
   frameShown=true; frameActive=true; frameStartMs=performance.now(); trackEvent('frame', selectedCourse); trackLocation(); // v83: フレーム出現をコース付きで集計／位置は体験の区切りで1度だけ依頼する
-  phaseEl.textContent=''; phaseEl.classList.remove('show'); // v91: フレーム出現と同時に案内とザブトンを隠す
+  phaseEl.textContent=''; phaseEl.classList.remove('show'); phaseEl.style.setProperty('display','none','important'); // v91: フレーム出現と同時に案内とザブトンを隠す／v94: インラインでも確実に消す
   frameAnimDone=false; frameSnowSeq=false;
   sizeFrameCanvas();
   var w=frameCanvasEl.width, h=frameCanvasEl.height, targets=frameBandTargets(w,h);
@@ -3195,7 +3196,7 @@ function hidePhotoFrame(){
 function showSnowFrame(){ // v42: Cコース専用。GLBアニメーション終了時点で呼ぶ。Canvas の集光・ボール演出は使わず、短いホワイトアウト→ホワイトインでフレーム（03_snow_jewel.png）を出す
   if(frameShown)return;
   frameShown=true; frameActive=true; frameStartMs=performance.now(); trackEvent('frame', selectedCourse); trackLocation(); // v83: フレーム出現をコース付きで集計／位置は体験の区切りで1度だけ依頼する
-  phaseEl.textContent=''; phaseEl.classList.remove('show'); // v91: フレーム出現と同時に案内とザブトンを隠す
+  phaseEl.textContent=''; phaseEl.classList.remove('show'); phaseEl.style.setProperty('display','none','important'); // v91: フレーム出現と同時に案内とザブトンを隠す／v94: インラインでも確実に消す
   frameAnimDone=false; frameSnowSeq=true;
   sizeFrameCanvas();
   if(frameTitleEl)frameTitleEl.classList.remove('on'); // 画像フレームでは DOM タイトルは出さない（通常経路と同じ扱い）
@@ -3205,7 +3206,7 @@ function showSnowFrame(){ // v42: Cコース専用。GLBアニメーション終
 function showQuickFrame(){ // v38: Bコース用。GLB終了後に短いホワイトアウト→ホワイトインでフレームを出す（Cコースの showSnowFrame と同じ遷移）
   if(frameShown)return;
   frameShown=true; frameActive=true; frameStartMs=performance.now(); trackEvent('frame', selectedCourse); trackLocation(); // v83: フレーム出現をコース付きで集計／位置は体験の区切りで1度だけ依頼する
-  phaseEl.textContent=''; phaseEl.classList.remove('show'); // v91: フレーム出現と同時に案内とザブトンを隠す
+  phaseEl.textContent=''; phaseEl.classList.remove('show'); phaseEl.style.setProperty('display','none','important'); // v91: フレーム出現と同時に案内とザブトンを隠す／v94: インラインでも確実に消す
   frameAnimDone=false; frameSnowSeq=true;
   sizeFrameCanvas();
   if(frameTitleEl)frameTitleEl.classList.remove('on');
