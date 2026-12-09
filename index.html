@@ -8,7 +8,7 @@
 <!-- v17（セキュリティ）: GitHub Pages ではHTTPヘッダーを付けられないため、metaで可能な範囲のみCSPを適用。
      script-src等の本格指定はエンジン（WASM/Worker/blob:/CDNチャンク）と競合しARを壊すおそれがあるため入れない（research/security-v17.md 参照） -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v87（公開用・実機修正版）</title>
+<title>メリークリスマス AR | 20261205-8thwall-xmas-ar v88（公開用・実機修正版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -19,8 +19,9 @@ html,body{margin:0;padding:0;overflow:hidden;background:#06122e;height:100%;font
 #ui h1{font-size:18px;margin:0 0 4px} #ui p{font-size:12px;margin:2px 0;opacity:.9}
 /* v87: 誘導文は画面の上1/4に「ザブトン」パネルで大きく表示する（フォトフレームと馴染む配色、コース別テーマ）。
    文が空のときはパネル自体を隠す（.show の付け外しは描画ループ側）。promptCenter は互換のため残すが配置は変えない */
-#phase{position:fixed;top:10px;left:10px;right:10px;height:25vh;z-index:26;margin:0;padding:16px 20px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:20px;font-family:'Kaisei Decol','Hiragino Mincho ProN','Yu Mincho',serif;font-weight:700;font-size:clamp(21px,6.2vw,32px);line-height:1.55;letter-spacing:.03em;color:#fff8ec;text-shadow:0 2px 6px rgba(0,0,0,.45);background:linear-gradient(160deg,rgba(18,52,34,.93),rgba(10,32,20,.93));border:2px solid rgba(242,193,78,.85);box-shadow:0 6px 24px rgba(0,0,0,.45),inset 0 0 0 4px rgba(255,255,255,.06);opacity:0;transition:opacity .45s ease;pointer-events:none}
+#phase{position:fixed;top:10px;left:10px;right:10px;height:25vh;z-index:26;margin:0;padding:16px 20px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:20px;font-family:'Kaisei Decol','Hiragino Mincho ProN','Yu Mincho',serif;font-weight:700;font-size:clamp(24px,min(7.2vw,10vh),44px);line-height:1.55;letter-spacing:.03em;color:#fff8ec;text-shadow:0 2px 6px rgba(0,0,0,.45);background:linear-gradient(160deg,rgba(18,52,34,.93),rgba(10,32,20,.93));border:2px solid rgba(242,193,78,.85);box-shadow:0 6px 24px rgba(0,0,0,.45),inset 0 0 0 4px rgba(255,255,255,.06);opacity:0;transition:opacity .45s ease;pointer-events:none}
 #phase.show{opacity:1}
+body.exp #ui h1,body.exp #status{display:none}
 #phase.themeA{background:linear-gradient(160deg,rgba(122,32,64,.93),rgba(84,20,44,.93));border-color:rgba(255,183,213,.9)}
 #phase.themeB{background:linear-gradient(160deg,rgba(150,22,38,.93),rgba(94,14,26,.93));border-color:rgba(242,193,78,.9)}
 #phase.themeC{background:linear-gradient(160deg,rgba(28,54,102,.93),rgba(16,34,66,.93));border-color:rgba(190,220,255,.9)}
@@ -2462,6 +2463,7 @@ document.getElementById('choiceB').addEventListener('click',function(){ selectCo
 document.getElementById('choiceC').addEventListener('click',function(){ selectCourse('C'); });
 function beginExperience(){
   experienceStarted=true; expStartTime=performance.now();
+  document.body.classList.add('exp'); // v88: 体験中は左上の見出し・状態表示を隠す
   startBgm(); // v72: オープニングで開始済みならそのまま継続。未開始ならこのタップで開始（ループ）
   startXR8Run(); // カメラ許可フローはこのタップ起点で XR8.run が担う（H1）。エンジン未着なら到着後に開始
   // ジャイロ許可は開始ボタンのハンドラ内で直接取得する（拒否時はボタンから再試行できる）
